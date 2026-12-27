@@ -1,0 +1,15 @@
+{
+ "_about": "Budgets per delivery target. Null = not checked. 'max' limits fail; 'min_height_m' and 'max_height_m' catch unit mistakes.",
+ "_sources": {
+  "vrchat": "https://creators.vrchat.com/avatars/avatar-performance-ranking-system/ read 2026-12-27. Re-check when VRChat changes ranks.",
+  "hero-pc": "Arknights Endfield uses about 80-100k polygons per character on PC, 40-50k on mobile (automaton-media.com, Nov 2025). Material and bone caps are this project's own choice.",
+  "vic3": "Not researched yet: take the budget from the mod workspace before using this target."
+ },
+ "master":         {"triangles": null,   "materials": null, "skinned_meshes": null, "bones": null, "texture_mb": null},
+ "hero-pc":        {"triangles": 100000, "materials": 16,   "skinned_meshes": 8,    "bones": 256,  "texture_mb": null},
+ "hero-mobile":    {"triangles": 50000,  "materials": 8,    "skinned_meshes": 4,    "bones": 150,  "texture_mb": null},
+ "vrchat-pc-good": {"triangles": 70000,  "materials": 8,    "skinned_meshes": 2,    "bones": 150,  "texture_mb": 75},
+ "vrchat-pc-medium": {"triangles": 70000, "materials": 16,  "skinned_meshes": 8,    "bones": 256,  "texture_mb": 110},
+ "vrchat-mobile-medium": {"triangles": 15000, "materials": 2, "skinned_meshes": 2,  "bones": 150,  "texture_mb": 25},
+ "vrm":            {"triangles": 70000,  "materials": 16,   "skinned_meshes": 8,    "bones": 256,  "texture_mb": null}
+}

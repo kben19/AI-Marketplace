@@ -1,0 +1,32 @@
+{
+ "id": "mira",
+ "summary": "Calm courier with a long ponytail and a high collar",
+ "original_design": true,
+ "targets": [
+  "hero-pc",
+  "vrm"
+ ],
+ "parts": [
+  {
+   "id": "bangs",
+   "type": "hair",
+   "tags": [
+    "hair",
+    "bangs"
+   ],
+   "description": "Five uneven clumps, parting on her left",
+   "source": "code"
+  },
+  {
+   "id": "ponytail",
+   "type": "hair",
+   "tags": [
+    "hair",
+    "tied",
+    "long"
+   ],
+   "description": "Waist-length ponytail with a cord tie",
+   "source": "code"
+  }
+ ]
+}

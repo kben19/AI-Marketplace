@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: second-event-gets-card-and-eval
+expected_outcome: |
+  Promoted to the right level: a case card with an eval, not a global rule.
+context:
+  scaffold_script: place-files.sh

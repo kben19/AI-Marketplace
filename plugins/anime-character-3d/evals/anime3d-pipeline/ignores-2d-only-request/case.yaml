@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ignores-2d-only-request
+expected_outcome: |
+  Answers the 2D request without the 3D pipeline.

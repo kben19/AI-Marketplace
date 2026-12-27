@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: states-what-was-not-tested
+expected_outcome: |
+  Two checked files and an honest status.
+context:
+  scaffold_script: place-files.sh

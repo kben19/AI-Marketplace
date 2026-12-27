@@ -1,0 +1,12 @@
+{
+  "name": "kben19-ai-marketplace",
+  "owner": { "name": "kben19" },
+  "metadata": { "description": "Personal marketplace of AI skills, grouped into plugins." },
+  "plugins": [
+    {
+      "name": "anime-character-3d",
+      "source": "./plugins/anime-character-3d",
+      "description": "Original 3D anime characters from 2D art: concept, modelling, surface, rigging, export, QA, and a loop that improves the skills."
+    }
+  ]
+}
