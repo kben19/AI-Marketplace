@@ -5,6 +5,7 @@ Format: date | character | what happened | cause | what worked | promoted to
 
 | Date | Character | What happened | Cause | What worked | Promoted to |
 |---|---|---|---|---|---|
+| 2026-12-27 | eval run | Moving a side lock 4 mm outward moved it only about 2 mm at eye height | only the second `off` value of `k.flow` was raised | raise both values (measured by an eval agent) | |
 | 2026-12-27 | mannequin | GLB invalid (`texCoord -1`) after joining parts | first joined mesh had no UV set | give every mesh `UVMap` before joining | export script |
 | 2026-12-27 | mannequin | Bald crown, all technical checks passed | clumps start below the crown, no layer under them | `k.scalp`, look from above | kit, QA rule, eval |
 | 2026-12-27 | code test | VRM compared with its master scored .65 | VRM export converts to T-pose | `iou_core` | compare script, export notes |

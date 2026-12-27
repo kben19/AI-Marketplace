@@ -28,4 +28,4 @@ Then ask: "Start a new character from this drawing", with the image and your pro
 - Hair and faces made only from code look generic. The planned route for hero characters is a VRoid base, or a generated or artist-made mesh, then cleanup here. That route is written down but not yet tested.
 - No tested fix yet for short skirts when seated.
 - Nothing has been tested inside Unity, VRChat or a game.
-- The evals are written but have not been run.
+- Quick evals pass, but show no clear gain over the bare model yet. The Blender evals have not been run. See [evals/RESULTS.md](evals/RESULTS.md).

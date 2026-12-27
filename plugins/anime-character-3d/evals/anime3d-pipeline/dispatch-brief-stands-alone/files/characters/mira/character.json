@@ -1,6 +1,6 @@
 {
  "id": "mira",
- "summary": "Calm courier with a long ponytail and a high collar",
+ "summary": "Calm courier with a plain brown bob and a high collar",
  "original_design": true,
  "targets": [
   "hero-pc",
@@ -14,18 +14,27 @@
     "hair",
     "bangs"
    ],
-   "description": "Five uneven clumps, parting on her left",
+   "description": "Six pointed clumps, no parting",
    "source": "code"
   },
   {
-   "id": "ponytail",
+   "id": "bob",
    "type": "hair",
    "tags": [
     "hair",
-    "tied",
-    "long"
+    "loose",
+    "shoulder-length"
    ],
-   "description": "Waist-length ponytail with a cord tie",
+   "description": "Bob that ends just below the jaw, uneven tips",
+   "source": "code"
+  },
+  {
+   "id": "eyes",
+   "type": "face",
+   "tags": [
+    "eyes"
+   ],
+   "description": "Flat green for now; painted in the surface stage",
    "source": "code"
   }
  ]

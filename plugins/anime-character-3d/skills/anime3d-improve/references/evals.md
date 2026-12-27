@@ -37,6 +37,16 @@ claude plugin eval . --tag blender --scaffold --runs 1 --allow-tools Write Edit 
 - One run is noisy. Use 3 before you keep or reject a change.
 - Run again when the model changes. Rules written for an older model may no longer be needed.
 
+### Without the runner
+
+`claude plugin eval` needs its own sign-in, which Claude's cloud sessions do not have ("Authentication error"). With the owner's yes, use fresh agents instead: one folder per case and arm, holding the prompt and `files/`; the skills arm also gets a copy of the plugin without `evals/` and the list of skill names and descriptions. Start the agents from outside this repo, or its AGENTS.md tells the baseline arm that the skills exist. Someone other than the skill's author should grade the `llm` checks.
+
+## Reading results
+
+- Passed with and without the skill: the case guards against harm but does not show a benefit. Say so.
+- Agents report oddities in a fixture before they do the task. A fixture must agree with itself: spec, state, pictures and model.
+- Log each full run in `evals/RESULTS.md`: date, model, runs, score per arm, what changed.
+
 ## Retire
 
 When a case has passed with and without the skill on two model versions, delete it and look at the rule it protected.
