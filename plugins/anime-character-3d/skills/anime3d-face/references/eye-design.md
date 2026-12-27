@@ -1,31 +1,38 @@
 # Eye design
 
-Basis: types and terms are common drawing vocabulary; numbers were tested here on one head (25 cm high) with 7 of the 8 presets in 3D.
+Basis: types and terms are common drawing vocabulary. Proportions were read off six modern examples from the owner (current game and anime faces) and tested here on one head (25 cm high), 7 of the 8 presets in 3D.
 
 ## What the shape says
 
 | Type | Reads as | Shape settings | Brow |
 |---|---|---|---|
-| Round | cute, young, open | narrow and high, `tilt` near 0, large iris | high, short, arched |
-| Droopy (tareme) | gentle, sleepy, shy | `tilt` -.4 to -.7, `apex` toward the inner side, wing points down | inner end up |
-| Sharp (tsurime) | serious, cool, mature | wide and low, `tilt` +.6 to +.8, `apex` outward, long wing | low, inner end down |
-| Cat | playful, sly, proud | high and tilted, slit pupil, lash also at the inner corner | angled, arched |
-| Half-lidded (jitome) | bored, deadpan | `up` about half, `flat` 3.6 or more: the lid cuts the iris straight | low and flat |
+| Round | cute, young, open | narrow and high, `cut_in`/`cut_out` 2.4, large iris; the corners still have an angle | high, short, arched |
+| Droopy (tareme) | gentle, sleepy, shy | `tilt` about -.4, `apex` toward the nose, lash tip points down | inner end up |
+| Sharp (tsurime) | serious, cool, mature | wide and low, `tilt` +.8, `cut_in`/`cut_out` 1.5, no lower line | low, inner end down |
+| Cat | playful, sly, proud | tilted but tall, slit pupil, heavy lash wedge | angled, arched |
+| Half-lidded (jitome) | bored, deadpan | `up` about half, `top` .45: the lid cuts the iris straight | low and flat |
 | Small iris (sanpaku) | intense, wary | normal opening, iris radius down by a quarter, white below | low, angled |
-| Calm, kind | everyday heroine | `tilt` +.2, lid covers the top tenth of the iris | soft arch |
+| Calm, kind | everyday heroine | `tilt` +.4, `cut_out` 1.9 | soft arch |
 
-Lid and tilt decide the mood, iris size the age, highlights the energy. Mix freely, but let one feature lead.
+Corner angles and tilt decide the mood, iris size the age, highlights the energy. Mix freely, but let one feature lead.
+
+## The outline: angles, not ovals
+
+- **Every corner is an angle**, also on round eyes. An outline that leaves the corner vertically looks like a balloon. `cut_*`, `low_*`: 1.5 straight and sharp, 2 soft, 2.5 round; 3 is too round.
+- **Upper lid:** highest over the inner half of the iris, then a long, nearly straight run down to the outer corner.
+- **Lower lid:** almost flat under the iris (`low` about a third of `up`), rising to the outer corner. It cuts the iris flat.
+- **Lower line:** a design choice. Modern default: none or a faint short one, a pale rim instead, and three to five loose lashes on the skin. A full dark lower line looks dated.
 
 ## Proportions
 
-- Opening about 1.4 times as wide as high; sharp types 2 times, round types 1.2.
-- Distance between the eyes: about .7 to 1 eye width. Eye width: .25 to .3 of the head width.
-- Iris taller than wide (1.2) and .6 to .75 of the opening width. The upper lid always covers its top, the lower lid touches or cuts it. A gap all round looks startled.
-- Inner side of the upper lid slopes, outer side is boxy (`flat` 2, `flat_out` 3). Equal halves look like an almond sticker.
+- Opening 1.6 to 1.8 times as wide as high; sharp types 2.3, round types 1.35.
+- Eye width about .28 of the head width, height about .17. Distance between the eyes .85 to 1.3 eye widths: closer looks childish and cramped.
+- Iris about .6 of the opening width, cut by both lids. A gap all round looks startled.
+- The face carries the eye: cheeks stay full down to the mouth, then a straight cut to a small chin. An egg-shaped jaw makes good eyes look old-fashioned.
 
 ## Layers, back to front
 
-1. **White:** warm off-white. Cool lilac shadow under the lid, a little warm at the corners, soft shadow round the iris. Pure flat white looks like paper.
+1. **White:** warm off-white, never pure. Cool lilac lid shadow with a drawn edge, a little warm at the corners.
 2. **Iris base:** dark at the top, saturated in the middle, light at the bottom. Shift the hue as well: dark and cool to light and warm.
 3. **Pattern:** fine dark strokes from the rim inward, light strokes outward from the pupil, then one motif that belongs to the character (facets, petals, rings, stars, glass).
 4. **Light pool:** the brightest colour sits at the bottom, opposite the light source.
@@ -33,16 +40,17 @@ Lid and tilt decide the mood, iris size the age, highlights the energy. Mix free
 6. **Lid shadow and sky:** multiply the top third with an uneven edge, then screen a cool colour into it. This is what makes it look wet.
 7. **Rim:** dark, thicker at the top, slightly uneven, never black.
 8. **Highlights:** one large, one small opposite, at most two sparks. Same side on both eyes.
-9. **Upper lash:** one band, thin at the inner corner, thickest at about .75, running into a wing. Very dark in the middle, warm at the ends, faint sheen. Two or three points grow out of it along the lid.
-10. **Lower lash:** thin and warm, outer half only. **Outer line:** soft, closes the corner below the wing.
-11. **Skin:** warm shadow above the lid, bright strip below, thin red-brown fold parallel to the lid, short second line at the inner end.
+9. **Upper lash:** a wedge, not a band. Thin at the inner corner, heavy at the outer one, folding round it onto the lower lid. Made of strands with a lighter plane inside. One large point sweeps out near the end, one small one sits over the iris, fine ones leave at the inner corner.
+10. **Lower lash:** loose flecks, wide at the root, uneven in length and spacing, a little below the edge.
+11. **Eyelid:** the plane between lash and fold is darker than the skin, with a soft upper edge (`lid.edge`; smaller = harder) and a small light in the middle. Two fine short fold lines, tapering, never one long arc. Wide soft socket shadow, faint flush under the eye.
 12. **Brow:** softer than the lash, fades out at the inner end.
 
 ## Check list
 
 - At a glance: is the intended personality there without a caption?
 - No gap above the iris, unless surprise or sanpaku is meant.
-- Lash uneven in thickness; points look grown, not stuck on.
+- Do both corners have an angle? Is the lower lid nearly flat?
+- Lash heavy outside, light inside; points look grown, not stuck on.
 - Iris: at least dark, middle, light and glow; hue changes from top to bottom.
 - Lines near skin are red-brown, not black.
 - Nothing recognisable from an existing character: shape, iris symbol and colour set together must be our own.

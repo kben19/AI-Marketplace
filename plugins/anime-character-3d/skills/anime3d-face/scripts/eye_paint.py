@@ -10,8 +10,9 @@ Units: cm on a head 25 cm high. dx > 0 = outward (toward the ear), z up, origin 
 import json, math, sys
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.interpolate import PchipInterpolator, CubicSpline
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.interpolate import LinearNDInterpolator, PchipInterpolator
+from scipy.spatial import cKDTree
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d
 
 rgb = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]) if isinstance(h, str) else np.asarray(h, float)
 def step(v, a, b): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -22,52 +23,62 @@ def ramp(v, stops): v0 = [s[0] for s in stops]; C = np.array([rgb(s[1]) for s in
 
 # ---------- outline of the eye ----------
 class Eye:
-    """Curves of one eye. shape: w width, up / low lid heights above / below the corner line, tilt outer corner height minus inner, apex position of the highest point 0 inner .. 1 outer, flat / flat_out boxiness of the inner / outer half of the upper lid (2 = arc, 4 = box), low_apex, low_flat."""
+    """Curves of one eye. shape:
+    w width | up, low lid heights above / below the line between the corners | tilt outer corner height minus inner
+    apex, top where the highest stretch starts (0 inner .. 1 outer) and how long it is | low_apex, low_top the same for the lower lid
+    cut_in, cut_out, low_in, low_out: how the lid leaves each corner. 1.5 = straight run, sharp angle; 2 = soft angle; 3 = round balloon."""
     def __init__(s, p):
-        s.p = p; q = dict(w=4.6, up=2.2, low=1.05, tilt=.25, apex=.50, flat=2.1, flat_out=3.0, low_apex=.54, low_flat=2.6); q.update(p.get("shape", {})); s.q = q; s.w = q["w"]
+        s.p = p; q = dict(w=4.6, up=1.75, low=1.05, tilt=.30, apex=.36, top=.12, cut_in=2.0, cut_out=1.7, low_apex=.42, low_top=.26, low_in=1.6, low_out=2.1); q.update(p.get("shape", {})); s.q = q; s.w = q["w"]
     @staticmethod
-    def _arc(u, apex, n, n_out=None):
-        """0 at both ends, 1 at apex. n: 2 = arc, 4 = box; n_out for the outer side."""
-        u = np.clip(u, 0, 1); a = np.where(u < apex, (apex - u) / apex, (u - apex) / (1 - apex)); return 1 - a ** np.where(u < apex, n, n if n_out is None else n_out)
+    def _lid(u, a, top, ci, co):
+        """0 at the corners, 1 on the stretch a .. a + top, finite slope at both corners."""
+        u = np.clip(np.asarray(u, float), 0, 1); b = min(a + top, .95); h = lambda v, m: m * (v ** 3 - 2 * v ** 2 + v) + 3 * v ** 2 - 2 * v ** 3   # Hermite: 0 -> 1, start slope m, end slope 0
+        return np.where(u < a, h(u / a, ci), np.where(u > b, h((1 - u) / (1 - b), co), 1 + .02 * np.sin(math.pi * np.clip((u - a) / max(top, 1e-6), 0, 1))))
     def base(s, u): return (np.asarray(u) - .45) * s.q["tilt"]
     def x(s, u): return (np.asarray(u) - .5) * s.w
     def u(s, x): return np.asarray(x) / s.w + .5
-    def upper(s, u): return s.base(u) + s.q["up"] * s._arc(np.asarray(u, float), s.q["apex"], s.q["flat"], s.q["flat_out"])
-    def lower(s, u): return s.base(u) - s.q["low"] * s._arc(np.asarray(u, float), s.q["low_apex"], s.q["low_flat"])
-    def outline(s, n=60): u = (1 - np.cos(np.linspace(0, math.pi, n))) / 2; return np.concatenate([np.stack([s.x(u), s.upper(u)], 1), np.stack([s.x(u), s.lower(u)], 1)[::-1][1:-1]])
+    def upper(s, u): q = s.q; return s.base(u) + q["up"] * s._lid(u, q["apex"], q["top"], q["cut_in"], q["cut_out"])
+    def lower(s, u): q = s.q; return s.base(u) - q["low"] * s._lid(u, q["low_apex"], q["low_top"], q["low_in"], q["low_out"])
+    def outline(s, n=60): k = np.linspace(0, 1, n); u = .45 * k + .55 * (1 - np.cos(k * math.pi)) / 2; return np.concatenate([np.stack([s.x(u), s.upper(u)], 1), np.stack([s.x(u), s.lower(u)], 1)[::-1][1:-1]])
+    def normals(s, P, up=True): d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); n = np.stack([-d[:, 1], d[:, 0]], 1); return n if up else -n
 
-    def band(s, n=90):
-        """Upper lash band as (lower edge, upper edge) point lists, inner to outer, wing included. It leaves the lid at `end` and runs out into the wing."""
-        L = dict(thick=.36, inner=.05, peak=.74, end=.93, tail=.55, tail_up=.05, lift=.05); L.update(s.p.get("lash", {})); s.end = L["end"]; u = L["end"] * (np.linspace(0, 1, n)) ** 1.15; P = np.stack([s.x(u), s.upper(u)], 1); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); nrm = np.stack([-d[:, 1], d[:, 0]], 1)
-        t = PchipInterpolator([0, .10, .32, L["peak"], L["end"]], [.015, L["inner"] + .22 * L["thick"], .74 * L["thick"], L["thick"], .92 * L["thick"]])(u); lo = P - nrm * (L["lift"] * step(u, 0, .2))[:, None]; hi = P + nrm * t[:, None]
-        if L["tail"] > 0:   # wing: the upper edge flows on in its own direction, the lower edge turns back under it
-            tip = np.array([hi[-1][0] + L["tail"], hi[-1][1] - .42 * L["tail"] + L["tail_up"]]); k = np.linspace(0, 1, 18)[1:, None]; bz = lambda a, c, b: (1 - k) ** 2 * a + 2 * k * (1 - k) * c + k * k * b
-            c2 = hi[-1] + d[-1] * .40 * L["tail"]; c1 = lo[-1] + d[-1] * .22 + (.30 * L["tail"], -.06); lo = np.concatenate([lo, bz(lo[-1], c1, tip)]); hi = np.concatenate([hi, bz(hi[-1], c2, tip)])
-        return lo, hi
+    LASH = dict(thick=.50, inner=.10, tail=.62, tail_up=.10, lift=.05, wrap=.88, wrap_thick=.10)
+    def lash(s): return {**s.LASH, **s.p.get("lash", {})}
+    def band(s, n=80, m=16):
+        """Upper lashes as one wedge: thin at the inner corner, heavy at the outer one, ending in a point. Returns lower edge, upper edge, lid parameter, freedom (0 on the lid .. 1 at the tip)."""
+        L = s.lash(); u = np.linspace(0, 1, n); P = np.stack([s.x(u), s.upper(u)], 1); nr = s.normals(P); T = L["thick"]; t = PchipInterpolator([0, .07, .30, .58, .82, 1], [.012, L["inner"], .36 * T, .58 * T, .92 * T, T])(u); lo = P - nr * (L["lift"] * step(u, 0, .15) * (1 - step(u, .9, 1)))[:, None]; hi = P + nr * t[:, None]
+        k = np.linspace(0, 1, m + 1)[1:, None]; tip = s.tip(); bz = lambda a, c, b: (1 - k) ** 2 * a + 2 * k * (1 - k) * c + k * k * b; d = hi[-1] - hi[-4]; d /= np.linalg.norm(d); g = np.linalg.norm(tip - hi[-1])
+        lo = np.concatenate([lo, bz(lo[-1], lo[-1] * .5 + tip * .5 + (0, -.03), tip)]); hi = np.concatenate([hi, bz(hi[-1], hi[-1] + d * .45 * g, tip)]); return lo, hi, np.concatenate([u, np.ones(m)]), np.concatenate([np.zeros(n), k[:, 0]])
+    def tip(s): L = s.lash(); return np.array([s.x(1.0) + L["tail"], s.upper(1.0) + L["tail_up"]])
+    def wrap(s, n=22):
+        """The wedge folds round the outer corner and thins out along the lower lid. Returns lid edge, outer edge, lower lid parameter, freedom."""
+        L = s.lash(); u = np.linspace(1, L["wrap"], n); A = np.stack([s.x(u), s.lower(u)], 1); k = np.linspace(0, 1, n)[:, None]; tip = s.tip(); end = A[-1]; c = np.array([s.x(.5 + .5 * L["wrap"]) + .30 * L["tail"], s.lower(.5 + .5 * L["wrap"]) - L["wrap_thick"]]); B = (1 - k) ** 2 * tip + 2 * k * (1 - k) * c + k * k * end; return A, B, u, (1 - k[:, 0]) ** 2
     def spikes(s):
-        """Lash points that grow out of the band: closed outlines. lash.spikes = [[u, length, width, rise], ...]; rise 0 = along the lid, 1 = straight away from it; they curl upward."""
-        out = []; lo, hi = s.band()
-        for u, ln, wd, rise in s.p.get("lash", {}).get("spikes", []):
-            i = int(np.clip(u, 0, 1) * 89); d = hi[min(i + 2, 89)] - hi[max(i - 2, 0)]; a0 = math.atan2(d[1], d[0]); b = hi[i] * .62 + lo[i] * .38; k = np.linspace(0, 1, 16); sg = 1 if u > .3 else -1; a = (a0 if sg > 0 else a0 + math.pi) + sg * rise * (math.pi / 2) + sg * .75 * k
-            ax = np.stack([np.cos(a), np.sin(a)], 1); c = b + np.concatenate([[[0, 0]], np.cumsum(ax[1:] * ln / 15, 0)]); nn = np.stack([-ax[:, 1], ax[:, 0]], 1); wv = (wd * np.sin(math.pi * np.clip(k, 0, 1) ** .42) ** .9)[:, None]; out.append(np.concatenate([c + nn * wv, (c - nn * wv)[::-1]]))
+        """Lash points that grow out of the wedge: closed outlines. lash.spikes = [[u, length, width, rise, curl], ...]; rise 0 = along the lid, 1 = straight away from it; curl in radians, upward. u < .3 grows toward the nose."""
+        out = []; lo, hi, *_ = s.band(); n = 80
+        for u, ln, wd, rise, *c in s.p.get("lash", {}).get("spikes", []):
+            i = int(np.clip(u, 0, 1) * (n - 1)); d = hi[min(i + 2, n - 1)] - hi[max(i - 2, 0)]; a0 = math.atan2(d[1], d[0]); sg = 1 if u > .3 else -1; b = hi[i] * (.70 if sg > 0 else .45) + lo[i] * (.30 if sg > 0 else .55); k = np.linspace(0, 1, 18); cu = c[0] if c else .75; a = (a0 if sg > 0 else a0 + math.pi) + sg * rise * (math.pi / 2) + sg * cu * k
+            ax = np.stack([np.cos(a), np.sin(a)], 1); c_ = b + np.concatenate([[[0, 0]], np.cumsum(ax[1:] * ln / 17, 0)]); nn = np.stack([-ax[:, 1], ax[:, 0]], 1); wv = (wd * np.sin(math.pi * k ** .45) ** .9)[:, None]; out.append(np.concatenate([c_ + nn * wv, (c_ - nn * wv)[::-1]]))
         return out
-    def outer_line(s):
-        """Soft line that closes the outer side from the band down to the lower lid."""
-        lo, hi = s.band(); i = 89; st_ = lo[i - 6] * .45 + hi[i - 6] * .55; u = np.linspace(s.end, 1, 24); P = np.stack([s.x(u), s.upper(u)], 1); g = np.linspace(0, 1, 24)[:, None]; P = P + (st_ - P[0]) * (1 - g) ** 2.2; v = np.linspace(1, s.p.get("lash", {}).get("outer_to", .84), 22)[1:]; P = np.concatenate([P, np.stack([s.x(v), s.lower(v)], 1)]); P[:, 0] += .02
-        k = np.linspace(0, 1, len(P)); return P, s.p.get("lash", {}).get("outer", .075) * (1 - k) ** .9
     def lower_marks(s):
-        """Lower lash line and its small points, as (path, widths)."""
-        L = dict(low_line=.026, low_from=.40, low_spikes=[]); L.update(s.p.get("lash", {})); u = np.linspace(L["low_from"], .90, 24); k = np.linspace(0, 1, 24); out = [(np.stack([s.x(u), s.lower(u) - .03], 1), L["low_line"] * np.sin(math.pi * np.clip(k * .82 + .06, 0, 1)) ** .8)]
-        for v, ln, lean in L["low_spikes"]: b = np.array([s.x(v), s.lower(v) - .02]); q = np.linspace(0, 1, 8); out.append((np.stack([b[0] + lean * ln * q ** 1.3, b[1] - ln * q], 1), .035 * (1 - q) ** .8))
+        """Lower lid: optional faint line and small loose lashes that sit on the skin, not on the edge. low_line = [from, to, width, strength]; low_spikes = [[u, length, lean, width], ...]"""
+        L = dict(low_line=[.42, .72, .018, .45], low_spikes=[]); L.update(s.p.get("lash", {})); out = []
+        if L["low_line"]: a, b, w, st = L["low_line"]; u = np.linspace(a, b, 24); out.append((np.stack([s.x(u), s.lower(u) - .05], 1), w * np.sin(math.pi * np.linspace(.03, .97, 24)) ** .8, st))
+        for v, ln, lean, *w in L["low_spikes"]:
+            b = np.array([s.x(v), s.lower(v) - .055]); q = np.linspace(0, 1, 10); w = w[0] if w else .035; out.append((np.stack([b[0] + ln * lean * q + .10 * ln * np.sin(q * 2), b[1] - ln * q * (1 - .25 * q)], 1), w * (1 - q) ** .8 * step(q, -.12, .10) + .0005, .85))
         return out
+    def fold_gap(s, u): f = {**dict(gap=.42), **s.p.get("fold", {})}; return f["gap"] * (.62 + .38 * np.sin(math.pi * np.clip(np.asarray(u) * .95 + .08, 0, 1)))
+    def fold_curve(s, u, h=1.0):
+        T = s.lash()["thick"]; v = np.clip(np.asarray(u, float), 0, 1); top = s.upper(v) + PchipInterpolator([0, .30, .58, .82, 1], [.06, .36 * T, .58 * T, .9 * T, T])(v); return (gaussian_filter1d(top, 4, mode="nearest") if top.ndim and len(top) > 9 else top) + s.fold_gap(v) * h
     def folds(s):
-        """Eyelid fold lines as (path, widths). fold: gap above the lid, start, end, width; second = short inner accent."""
-        f = dict(gap=.72, start=.07, end=.90, width=.040, second=True); f.update(s.p.get("fold", {})); u = np.linspace(f["start"], f["end"], 40); k = np.linspace(0, 1, 40); g = f["gap"] * (.55 + .45 * np.sin(math.pi * np.clip(k * .9 + .05, 0, 1))) + .30 * k ** 6; out = [(np.stack([s.x(u) + .06 * k, s.upper(u) * 1.0 + g], 1), f["width"] * np.sin(math.pi * np.clip(k, .02, .98)) ** .7)] if f["width"] else []
-        if f["second"]: v = np.linspace(.02, .26, 16); q = np.linspace(0, 1, 16); out.append((np.stack([s.x(v), s.upper(.24) + f["gap"] * 1.1 + .26 * q ** .8 + .1], 1), .045 * np.sin(math.pi * np.clip(q, .02, .98))))
+        """Eyelid lines as (path, widths, strength): short, fine, tapering at both ends. fold.lines = [[from, to, height in gaps, lean, width, strength], ...]"""
+        f = dict(gap=.42, lines=[[.22, .82, 1.0, 0, .028, .85], [.08, .48, 1.45, .02, .020, .50]]); f.update(s.p.get("fold", {})); out = []
+        for a, b, h, lean, w, st in f["lines"]:
+            u = np.linspace(a, b, 40); k = np.linspace(0, 1, 40); z = s.fold_curve(u, h) - lean * k; out.append((np.stack([s.x(u), z], 1), w * np.sin(math.pi * np.clip(k, .01, .99)) ** .75, st))
         return out
     def brow(s, n=40):
-        """Brow outline (upper edge, lower edge). brow: height, tilt, arch, thick, length, peak."""
-        b = dict(height=3.9, tilt=.0, arch=.38, thick=.30, length=4.3, peak=.62, shift=.15); b.update(s.p.get("brow", {})); k = np.linspace(0, 1, n); x = -b["length"] / 2 + b["length"] * k + b["shift"]; z = b["height"] + b["tilt"] * (k - .4) + b["arch"] * s._arc(k, b["peak"], 2.0); t = b["thick"] / 2 * PchipInterpolator([0, .06, .30, .7, 1], [.45, .85, 1, .62, .03])(k); return np.stack([x, z + t], 1), np.stack([x, z - t], 1)
+        """Brow outline (upper edge, lower edge). brow: height, tilt, arch, thick, length, peak, shift."""
+        b = dict(height=3.2, tilt=.10, arch=.26, thick=.22, length=4.4, peak=.60, shift=.15); b.update(s.p.get("brow", {})); k = np.linspace(0, 1, n); x = -b["length"] / 2 + b["length"] * k + b["shift"]; z = b["height"] + b["tilt"] * (k - .4) + b["arch"] * s._lid(k, b["peak"], .02, 1.7, 1.6); t = b["thick"] / 2 * PchipInterpolator([0, .05, .28, .7, 1], [.30, .75, 1, .60, .03])(k); return np.stack([x, z + t], 1), np.stack([x, z - t], 1)
 
 # ---------- canvas in cm ----------
 class Canvas:
@@ -76,6 +87,11 @@ class Canvas:
         """Filled outline, antialiased. blur in cm."""
         m = Image.new("L", (s.W * ss, s.H * ss)); ImageDraw.Draw(m).polygon([((x - s.x0) * s.k * ss, (s.z1 - z) * s.k * ss) for x, z in np.asarray(pts)], fill=255); m = np.asarray(m.resize((s.W, s.H), Image.BOX), float) / 255; return gaussian_filter(m, blur * s.k) if blur else m
     def stroke(s, path, width, blur=0): return s.mask(ribbon(path, width), blur)
+    def quads(s, lo, hi, U, tex, rows=5):
+        """Lay a picture along a strip: lower edge = bottom of the picture, U = 0..1 along it. Returns colours and mask."""
+        lo, hi, U = np.asarray(lo), np.asarray(hi), np.asarray(U, float); m = s.mask(np.concatenate([lo, hi[::-1]])); iy, ix = np.nonzero(m); v = np.linspace(0, 1, rows); P = np.concatenate([lo + (hi - lo) * q + 1e-7 * i for i, q in enumerate(v)]); W = np.stack([np.tile(U, rows), np.repeat(v, len(U))], 1); q = np.stack([s.X[iy, ix], s.Z[iy, ix]], 1)
+        uv = LinearNDInterpolator(P, W)(q); bad = np.isnan(uv[:, 0]); uv[bad] = W[cKDTree(P).query(q[bad])[1]] if bad.any() else 0; h, w = tex.shape[:2]; c = np.zeros(s.im.shape); y, x = np.clip((1 - uv[:, 1]) * h - .5, 0, h - 1.001), np.clip(uv[:, 0] * w - .5, 0, w - 1.001); y0, x0 = y.astype(int), x.astype(int); fy, fx = (y - y0)[:, None], (x - x0)[:, None]
+        c[iy, ix] = (tex[y0, x0] * (1 - fx) + tex[y0, x0 + 1] * fx) * (1 - fy) + (tex[y0 + 1, x0] * (1 - fx) + tex[y0 + 1, x0 + 1] * fx) * fy; return c, m
 def ribbon(path, width):
     P = np.asarray(path, float); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; n = np.stack([-d[:, 1], d[:, 0]], 1) * (np.broadcast_to(np.asarray(width, float), len(P))[:, None]); return np.concatenate([P + n, (P - n)[::-1]])
 
@@ -129,29 +145,41 @@ def highlights(p):
     return out
 
 # ---------- skin around the eye, shared by the 2D sheet and the 3D face texture ----------
-SKIN = dict(base="fff1e6", warm="fad2bd", rose="f5aaa0", deep="d98a78", line="8a4a40")
+SKIN = dict(base="fff1e6", warm="fad2bd", rose="f5aaa0", deep="dca48f", line="7d5248")
 def paint_skin(C, eye, side_x, k=SKIN, fold=True):
-    """Warm lid shadow, socket colour, fold lines and lower lid tint. side_x: canvas x of the eye centre and sign, e.g. (4.2, 1)."""
-    cx, sg = side_x; T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); U = (C.X - cx) * sg; m = C.mask(eye.outline() * (sg, 1) + (cx, 0)) > .5; D = distance_transform_edt(~m) / C.k; h = C.Z - eye.base(np.clip(eye.u(U), 0, 1)); up = step(h, -.3, 1.3); E = lambda s_: np.exp(-(D / s_) ** 2)
-    C.im = mul(C.im, k["warm"], (.50 * E(.55) + .20 * E(1.3)) * up); C.im = mul(C.im, k["rose"], .24 * E(.38) * step(U, .2 * eye.w, .5 * eye.w)); C.im = mul(C.im, k["rose"], .14 * E(.28) * step(-U, .36 * eye.w, .5 * eye.w))
-    C.im = mul(C.im, k["rose"], .34 * E(.20) * (1 - up)); C.im = screen(C.im, "fff2e2", .55 * np.exp(-((D - .42) / .16) ** 2) * (1 - step(h, -1.2, -.2)))   # bright strip under the lower lid
+    """Shaded lid plane, soft socket, fine fold lines, pale lower rim. side_x: canvas x of the eye centre and sign, e.g. (4.2, 1). skin tuning: preset['lid'] = shade, edge (blur of the fold side, small = crisp), corner (colour at the outer corner), under (below the eye)."""
+    cx, sg = side_x; T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); U = (C.X - cx) * sg; w = eye.w; m = C.mask(T(eye.outline())) > .5; D = distance_transform_edt(~m) / C.k; h = C.Z - eye.base(np.clip(eye.u(U), 0, 1)); up = step(h, -.2, 1.0); E = lambda s_: np.exp(-(D / s_) ** 2); q = {**dict(shade=.52, edge=.07, corner=.22, under=.30), **eye.p.get("lid", {})}
+    C.im = mul(C.im, k["warm"], (.26 * E(1.25) + .20 * E(.6)) * up)                                                                            # socket: wide and soft
+    u = np.linspace(0, 1, 60); win = step(u, 0, .28) * (1 - step(u, .72, 1.0)); z0 = eye.upper(u) + .08; top = np.stack([eye.x(u), z0 + (eye.fold_curve(u) - z0) * win], 1); lid = np.concatenate([np.stack([eye.x(u), eye.upper(u)], 1), top[::-1]])
+    lm = C.mask(T(lid), q["edge"]); C.im = mul(C.im, k["warm"], q["shade"] * lm); C.im = mul(C.im, k["rose"], .20 * lm * E(.62)); C.im = screen(C.im, "fff0e4", .22 * lm * np.exp(-((U + .05 * w) / (.16 * w)) ** 2) * np.exp(-((D - .62) / .14) ** 2))   # the lid is a plane: darker than the skin, small light on its middle
+    C.im = over(C.im, "fee6d8", .85 * lm * (1 - step(D, .10, .24)) * step(eye.u(U), -.02, .08))   # hidden under the lashes; it becomes the lid when the eye closes, so keep it light
+    ti = eye.tip(); C.im = mul(C.im, k["rose"], q["corner"] * np.exp(-(((U - ti[0] + .55) / 1.0) ** 2 + ((C.Z - ti[1] - .28) / .50) ** 2))); C.im = mul(C.im, k["warm"], .24 * np.exp(-(((U + w * .52) / .80) ** 2 + ((C.Z - eye.base(0) - .75) / .95) ** 2)))   # outer eyeshadow, inner corner
+    lo = 1 - up; C.im = mul(C.im, k["rose"], q["under"] * E(.34) * lo * step(U, -.30 * w, .15 * w)); C.im = mul(C.im, k["warm"], .30 * np.exp(-((D - .46) / .10) ** 2) * lo * np.exp(-((U - .02 * w) / (.30 * w)) ** 2))   # flush under the eye, hint of the lower lid
+    v = np.linspace(.10, .94, 50); C.im = over(C.im, "fff7f1", .70 * C.stroke(T(np.stack([eye.x(v), eye.lower(v) - .035], 1)), .022 * np.sin(math.pi * np.linspace(.05, .95, 50)) ** .5, .006))   # wet rim instead of a dark outline
     if fold:
-        for i, (P, w) in enumerate(eye.folds()): C.im = mul(C.im, k["warm"], .5 * C.stroke(T(P) - (0, .05), w * 2.2, .07)); C.im = mul(C.im, k["deep"], .80 * C.stroke(T(P), w * .55 + .004, .012)); C.im = mul(C.im, k["line"], (.55 if i == 0 else .3) * C.stroke(T(P), w * .28, .005))
-def paint_white(C, eye, cx, sg, tint="d9c3cf"):
-    U = (C.X - cx) * sg; u = np.clip(eye.u(U), 0, 1); m = C.mask(eye.outline() * (sg, 1) + (cx, 0)); W = np.ones_like(C.im) * rgb("fffdfb"); W = mul(W, tint, .85 * (1 - step(eye.upper(u) - C.Z, .10, .62))); W = mul(W, "f3d6cf", .55 * step(np.abs(U) / (eye.w / 2), .62, 1.0)); C.im = C.im * (1 - m[..., None]) + W * m[..., None]; return m
-LASH = dict(dark="2a1a1f", warm="7a3f3a", sheen="7d5a5c")
+        for P, wd, st in eye.folds(): C.im = mul(C.im, k["warm"], .45 * st * C.stroke(T(P) + (0, .03), wd * 2.4, .05)); C.im = mul(C.im, k["deep"], .95 * st * C.stroke(T(P), wd * .62 + .004, .007)); C.im = mul(C.im, k["line"], .75 * st * C.stroke(T(P), wd * .34, .004))
+def paint_lower(C, eye, cx, sg, col):
+    for P, w, st in eye.lower_marks(): C.im = over(C.im, col, st * C.stroke(np.asarray(P) * (sg, 1) + (cx, 0), w, .003))
+def white(C, eye, g, cx=0, sg=1, tint="cdb9c6"):
+    """Colours of the eye white on a canvas: never plain white, a clear lid shadow with a drawn edge."""
+    U = (C.X - cx) * sg; u = np.clip(eye.u(U), 0, 1); W = np.ones_like(C.im) * rgb("fcf8f7"); d = eye.upper(u) - C.Z; W = mul(W, tint, .62 * (1 - step(d, .36, .46)) + .30 * (1 - step(d, .30, .95))); W = mul(W, "ecc4bd", .50 * step(np.abs(U) / (eye.w / 2), .66, 1.0)); r = np.hypot((U - g["x"]) / g["rx"], (C.Z - g["y"]) / g["ry"]); return mul(W, "b99aa6", .40 * np.exp(-(np.clip(r - 1, 0, None) / .07) ** 2))
+LASH = dict(dark="2a1a1f", warm="7a3f3a", sheen="7d5a5c", plane="5a3336")
+def lash_picture(p, W=512, H=256):
+    """Lashes along the lid (left inner, right tip; bottom = lid edge): strands, a lighter plane in the outer wedge, warm thin ends."""
+    lc = {**LASH, **p.get("lash_colour", {})}; rg = np.random.default_rng(5); U, T = np.meshgrid((np.arange(W) + .5) / W, 1 - (np.arange(H) + .5) / H); c = ramp(U, [(0, lc["warm"]), (.16, lc["dark"]), (.86, lc["dark"]), (1, lc["warm"])]); mix = lambda c, k, a: c + (rgb(lc[k]) - c) * a[..., None]
+    c = mix(c, "plane", .75 * step(U, .50, .72) * (1 - step(U, .90, 1.0)) * step(T, .34, .42) * (1 - step(T, .74, .84))); s = gaussian_filter1d(rg.normal(size=2400), 3.2); s /= np.abs(s).max(); x = U * 60 - T * (5 + 9 * U); st = np.interp(x + 20, np.arange(2400) / 16, s); c = mix(c, "sheen", .50 * step(st, .22, .50) * step(T, .12, .45)); c = c * (1 - .45 * step(-st, .25, .55) * step(T, .05, .3))[..., None]
+    c = mix(c, "sheen", .40 * np.exp(-(((U - .36) / .13) ** 2 + ((T - .55) / .15) ** 2))); return np.clip(mix(c, "warm", .55 * (1 - step(T, 0, .13)) * (1 - step(U, .75, .9))), 0, 1)
 def paint_eye(C, p, cx, sg, brow=True):
-    e = Eye(p); T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); lc = {**LASH, **p.get("lash_colour", {})}; paint_skin(C, e, (cx, sg)); m = paint_white(C, e, cx, sg); g = dict(rx=1.50, ry=1.82, x=-.06, y=.45); g.update(p.get("gaze", {})); X, Y = (C.X - cx - sg * g["x"]) / g["rx"], (C.Z - g["y"]) / g["ry"]; r = np.hypot(X, Y)
-    I = iris(p, 900); n = I.shape[0]; ix = np.clip(((X + 1.06) / 2.12 * n), 0, n - 1).astype(int); iy = np.clip(((1.06 - Y) / 2.12 * n), 0, n - 1).astype(int); aa = 1 / (C.k * g["rx"]); a = (1 - step(r, 1 - aa, 1 + aa)) * m; C.im = mul(C.im, "b99aa6", .35 * m * np.exp(-(np.clip(r - 1, 0, None) / .06) ** 2) * (r > .98)); C.im = C.im * (1 - a[..., None]) + I[iy, ix] * a[..., None]
+    e = Eye(p); T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); lc = {**LASH, **p.get("lash_colour", {})}; paint_skin(C, e, (cx, sg)); g = {**GAZE, **p.get("gaze", {})}; m = C.mask(T(e.outline())); C.im = C.im * (1 - m[..., None]) + white(C, e, g, cx, sg) * m[..., None]; X, Y = (C.X - cx - sg * g["x"]) / g["rx"], (C.Z - g["y"]) / g["ry"]; r = np.hypot(X, Y)
+    I = iris(p, 900); n = I.shape[0]; ix = np.clip(((X + 1.06) / 2.12 * n), 0, n - 1).astype(int); iy = np.clip(((1.06 - Y) / 2.12 * n), 0, n - 1).astype(int); aa = 1 / (C.k * g["rx"]); a = (1 - step(r, 1 - aa, 1 + aa)) * m; C.im = C.im * (1 - a[..., None]) + I[iy, ix] * a[..., None]
     for h in highlights(p): q = h * (g["rx"], g["ry"]) + (cx + sg * g["x"], g["y"]); C.im = screen(C.im, p.get("iris", {}).get("glow", "ffe2a0"), .35 * C.mask(q, .10) * m); C.im = over(C.im, "ffffff", C.mask(q, .006) * m)
-    lo, hi = e.band(); band = np.concatenate([lo, hi[::-1]]); u = e.u((C.X - cx) * sg); C.im = mul(C.im, lc["warm"], .55 * C.mask(T(band) - (0, .07), .05) * m); col = ramp(np.clip(u, 0, 1.1), [(0, lc["warm"]), (.22, lc["dark"]), (.80, lc["dark"]), (1.1, lc["warm"])]); d = C.Z - e.upper(np.clip(u, 0, 1)); sheen = np.exp(-(((u - .50) / .20) ** 2 + ((d - .16) / .07) ** 2)); col = col + (rgb(lc["sheen"]) - col) * (.55 * sheen)[..., None]
-    P, w = e.outer_line(); C.im = over(C.im, lc["warm"], .92 * C.stroke(T(P), w))
-    C.im = over(C.im, col, C.mask(T(band)))
-    for q in e.spikes(): C.im = over(C.im, col, C.mask(T(q)))
-    for P, w in e.lower_marks(): C.im = over(C.im, lc["warm"], .9 * C.stroke(T(P), w))
-    if brow: a, b = e.brow(); q = T(np.concatenate([a, b[::-1]])); kx = np.clip(((C.X - cx) * sg + 2.2) / 4.4, 0, 1); C.im = over(C.im, p.get("brow_colour", "6b4a45"), C.mask(q, .018) * (.35 + .65 * step(kx, .0, .28)))
+    tex = lash_picture(p); paint_lower(C, e, cx, sg, lc["warm"]); A, B, u, f = e.wrap(); c, w = C.quads(T(A), T(B), np.linspace(.93, .985, len(A)), tex); C.im = C.im * (1 - w[..., None]) + c * w[..., None]
+    for q, sp in zip(e.spikes(), p.get("lash", {}).get("spikes", [])): k = len(q) // 2; c, w = C.quads(T(q[k:][::-1]), T(q[:k]), np.linspace(.12, .5, k) if sp[0] < .3 else np.linspace(.60, .97, k), tex); C.im = C.im * (1 - w[..., None]) + c * w[..., None]
+    lo, hi, u, f = e.band(); C.im = mul(C.im, lc["warm"], .50 * C.mask(T(np.concatenate([lo[:80], hi[:80][::-1]])) - (0, .08), .05) * m); c, w = C.quads(T(lo), T(hi), np.clip(u * .90 + f * .10, 0, 1), tex); C.im = C.im * (1 - w[..., None]) + c * w[..., None]
+    if brow: a, b = e.brow(); q = T(np.concatenate([a, b[::-1]])); kx = np.clip(((C.X - cx) * sg + 2.2) / 4.4, 0, 1); C.im = over(C.im, p.get("brow_colour", "6b4a45"), C.mask(q, .012) * (.35 + .65 * step(kx, .0, .22)))
+GAZE = dict(rx=1.45, ry=1.62, x=-.05, y=.28)
 def pair(p, ppc=110, gap=None):
-    sp = p.get("spacing", 8.1) / 2; C = Canvas(-sp - 3.6, sp + 3.6, -2.7, 5.0, ppc, SKIN["base"])
+    sp = p.get("spacing", 8.7) / 2; C = Canvas(-sp - 3.6, sp + 3.6, -2.7, 5.0, ppc, SKIN["base"])
     for sx in (1, -1): C.im = mul(C.im, SKIN["rose"], .42 * np.exp(-(((C.X - sx * (sp + .35)) / 1.5) ** 2 + ((C.Z + 2.75) / .75) ** 2)))
     for sx in (1, -1): paint_eye(C, p, sx * sp, sx)
     return Image.fromarray((np.clip(C.im, 0, 1) * 255).astype(np.uint8))

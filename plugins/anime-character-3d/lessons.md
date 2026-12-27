@@ -5,6 +5,8 @@ Format: date | character | what happened | cause | what worked | promoted to
 
 | Date | Character | What happened | Cause | What worked | Promoted to |
 |---|---|---|---|---|---|
+| 2026-12-27 | chizuru | Owner: eye shape "still too round", lids and proportions not modern, iris good | outline made of ovals, eyes 25% too tall and too close, full lower line, one fold arc | corner angles as settings, measured proportions from the owner's examples, lash wedge with strands, shaded lid plane | anime3d-face |
+| 2026-12-27 | chizuru | Hair tips blunt although their width was 0 | roundness and outline did not shrink with the width | taper width, thickness, roundness and outline together (`blade` in build_head.py) | |
 | 2026-12-27 | chizuru | Owner: eyes "too cartoony and uncanny" although all checks passed | flat strips on the skin, evenly thick lash, four-colour iris, no skin painting | recessed eye, layered iris, lid over the iris, painted face | anime3d-face |
 | 2026-12-27 | chizuru | Skin around the eyes disappeared | outline shell with thickness 0 lies exactly on the skin | thickness factor .12 | anime3d-face, face-build |
 | 2026-12-27 | chizuru | Better eyes made the straight bangs look worse | parts at different quality levels | plan the next part as soon as one improves | |

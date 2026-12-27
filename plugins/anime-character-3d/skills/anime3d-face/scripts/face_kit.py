@@ -30,7 +30,7 @@ def inside(P, poly):
 
 class Face:
     def __init__(s, k, sk, preset, ec, view=(17.2, 1.4540), expr=EXPR, skin=None):
-        s.k, s.sk, s.p, s.ec, s.view, s.X = k, sk, preset, ec, view, expr; s.e = ep.Eye(preset); s.skin = {**ep.SKIN, **(skin or {})}; s.g = dict(rx=1.50, ry=1.82, x=-.06, y=.45); s.g.update(preset.get("gaze", {})); s.names = [n for n in expr if n != "blink"] + ["blink", "blinkLeft", "blinkRight"]
+        s.k, s.sk, s.p, s.ec, s.view, s.X = k, sk, preset, ec, view, expr; s.e = ep.Eye(preset); s.skin = {**ep.SKIN, **(skin or {})}; s.g = dict(ep.GAZE); s.hs = (s.e.q["up"] + s.e.q["low"]) / 3.4; s.g.update(preset.get("gaze", {})); s.names = [n for n in expr if n != "blink"] + ["blink", "blinkLeft", "blinkRight"]
     y = lambda s, dx, dz: s.sk.face(s.ec[0] + dx * cm, s.ec[1] + dz * cm)
     def world(s, sd, dx, dz, back=0.0): return (sd * (s.ec[0] + dx * cm), s.y(dx, dz) + back * cm, s.ec[1] + dz * cm)
     # ---- lids ----
@@ -39,8 +39,8 @@ class Face:
         e = s.e; q = s.X.get(name); b = lambda u: 1 - np.abs(2 * np.clip(u, 0, 1) - 1) ** 2.4
         if not q: return e.upper, e.lower
         if q.get("shut"):
-            f = (lambda u: e.base(u) - .55 * e.q["low"] * b(u)) if q["shut"] == "u" else (lambda u: e.base(u) + .75 * b(u) - .12); return f, f
-        lo = lambda u: e.lower(u) + q["low"] * b(u); return (lambda u: np.maximum(e.upper(u) - (q["drop"] + q["tilt"] * (np.asarray(u) - .5)) * b(u), lo(u) + .02)), lo
+            f = (lambda u: e.base(u) - (.10 + .60 * e.q["low"]) * b(u)) if q["shut"] == "u" else (lambda u: e.base(u) + .55 * b(u)); return f, f
+        lo = lambda u: e.lower(u) + s.hs * q["low"] * b(u); return (lambda u: np.maximum(e.upper(u) - s.hs * (q["drop"] + q["tilt"] * (np.asarray(u) - .5)) * b(u), lo(u) + .02)), lo
     def move_skin(s, P, name):
         """New (dx, dz) of skin points; full movement at the lid edge, fading with distance."""
         up, lo = s.lid(name); e = s.e; u = np.clip(e.u(P[:, 0]), 0, 1); side = np.exp(-(np.clip(np.abs(P[:, 0]) - e.w / 2, 0, None) / .45) ** 2); a, b = P[:, 1] - e.upper(u), e.lower(u) - P[:, 1]; top = a > -b * 1.0
@@ -101,9 +101,9 @@ class Face:
         os.makedirs(folder, exist_ok=True); w = s.view[0]; z0 = (s.view[1] - s.ec[1]) / cm; C = ep.Canvas(-w / 2, w / 2, z0 - w / 2, z0 + w / 2, size / w, s.skin["base"]); ex = s.ec[0] / cm
         for sx in (1, -1):
             C.im = ep.mul(C.im, s.skin["rose"], .40 * np.exp(-(((C.X - sx * (ex + .55)) / 1.35) ** 2 + ((C.Z + 2.95) / .78) ** 2)))
-            for i in range(6): x = ex + .1 + .30 * i; q = np.linspace(0, 1, 9)[:, None]; C.im = ep.mul(C.im, s.skin["deep"], .20 * C.stroke((A((x, -2.55)) + q * (-.28, -.62)) * (sx, 1), .022 * np.sin(math.pi * np.clip(q[:, 0], .02, .98)), .014))
+            for i in range(6): x = ex + .1 + .30 * i; q = np.linspace(0, 1, 9)[:, None]; C.im = ep.mul(C.im, s.skin["deep"], s.p.get("hatch", .08) * C.stroke((A((x, -2.55)) + q * (-.28, -.62)) * (sx, 1), .022 * np.sin(math.pi * np.clip(q[:, 0], .02, .98)), .014))
             ep.paint_skin(C, s.e, (sx * ex, sx), s.skin)
-            for P, wd in s.e.lower_marks(): C.im = ep.over(C.im, ep.LASH["warm"], .85 * C.stroke((P - (0, .035)) * (sx, 1) + (sx * ex, 0), wd, .004))
+            ep.paint_lower(C, s.e, sx * ex, sx, s.p.get("lash_colour", ep.LASH).get("warm", ep.LASH["warm"]))
         if extra: extra(C, ep)
         gx, gz = np.linspace(-w / 2, w / 2, 90), np.linspace(z0 - w / 2, z0 + w / 2, 90); Y = A([[s.sk.face(x * cm, s.ec[1] + z * cm) for x in gx] for z in gz]); side = RegularGridInterpolator((gz, gx), Y, bounds_error=False, fill_value=None)(np.stack([C.Z, C.X], -1)); side = ep.step(side, -.046, -.016); C.im = C.im * (1 - side[..., None]) + ep.rgb(s.skin["base"]) * side[..., None]; lit = np.clip(C.im, 0, 1); shade = np.clip(lit * ep.rgb(s.skin.get("shade", "f7cbc0")), 0, 1); sv = lambda n, a: (Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(folder, n + ".png")), bpy.data.images.load(os.path.join(folder, n + ".png"), check_existing=True))[1]
         s.tex = {}
@@ -114,8 +114,7 @@ class Face:
                 t1 = next(x for x in nt.nodes if x.type == "TEX_IMAGE" and x != t2); em = next(x for x in nt.nodes if x.type == "EMISSION"); L(g.outputs["Normal"], d.inputs[0]); L(d.outputs["Value"], mr.inputs[0]); L(mr.outputs[0], mx.inputs["Factor"]); L(t2.outputs[0], mx.inputs[6]); L(t1.outputs[0], mx.inputs[7]); L(mx.outputs[2], em.inputs[0])
             return m
         mat("Face", lit, shade, thr); mat("Iris", ep.iris(s.p, 1024))
-        W = ep.Canvas(-3, 3, -2.4, 3.6, 512 / 6, "fffdfb"); big = ep.Eye(s.p); u = np.clip(big.u(W.X), 0, 1); W.im = ep.mul(W.im, "d3bccb", .90 * (1 - ep.step(big.upper(u) - W.Z, .12, .66))); W.im = ep.mul(W.im, "f1cfc8", .60 * ep.step(np.abs(W.X) / (big.w / 2), .60, 1.0)); r = np.hypot((W.X - s.g["x"]) / s.g["rx"], (W.Z - s.g["y"]) / s.g["ry"]); W.im = ep.mul(W.im, "b99aa6", .45 * np.exp(-(np.clip(r - 1, 0, None) / .07) ** 2)); parts = np.ones((512, 1024, 3)); parts[:, :512] = W.im[:512, :512]
-        lc = {**ep.LASH, **s.p.get("lash_colour", {})}; U, T = np.meshgrid((np.arange(512) + .5) / 512, 1 - (np.arange(256) + .5) / 256); c = ep.ramp(U, [(0, lc["warm"]), (.22, lc["dark"]), (.78, lc["dark"]), (1, lc["warm"])]); c = c + (ep.rgb(lc["sheen"]) - c) * (.60 * np.exp(-(((U - .46) / .20) ** 2 + ((T - .52) / .16) ** 2)))[..., None]; c = c + (ep.rgb(lc["warm"]) - c) * (.5 * (1 - ep.step(T, 0, .2)))[..., None]; parts[:256, 512:] = c
+        W = ep.Canvas(-3, 3, -2.4, 3.6, 512 / 6, "ffffff"); W.im = ep.white(W, s.e, s.g); parts = np.ones((512, 1024, 3)); parts[:, :512] = W.im[:512, :512]; parts[:256, 512:] = ep.lash_picture(s.p)
         U = np.linspace(0, 1, 512)[None].repeat(256, 0); parts[256:, 512:] = ep.ramp(U, [(0, s.skin["base"]), (.05, s.p.get("brow_edge", "b59a97")), (.26, s.p.get("brow_colour", "6b4a45")), (1, s.p.get("brow_colour", "6b4a45"))]); mat("EyeParts", parts); w_ = s.skin.get("wall", "edbfae"); s.k.toon("EyeLight", "ffffff", "ffffff", outline=0); s.k.toon("LidWall", w_, w_, outline=0)
     # ---- eye parts ----
     PLACE = dict(EyeWhite=(0, 0, .5, 1), Lash=(.5, .5, .5, .5), Brow=(.5, 0, .5, .5))   # corner and size inside the EyeParts picture
@@ -127,24 +126,24 @@ class Face:
         for sd in (1, -1):
             ew = eye_weight(sd); U = np.linspace(-.03, 1.03, 13); g = np.linspace(0, 1, 5); rows = [np.stack([e.x(U), e.lower(np.clip(U, 0, 1)) - .30 + (e.upper(np.clip(U, 0, 1)) - e.lower(np.clip(U, 0, 1)) + .60) * v], 1) for v in g]; w = s.strip("White", sd, rows, "EyeWhite", [[(.5 + p[0] / 6, (p[1] + 2.4) / 6) for p in r] for r in rows], np.full((5, 13), WHITE)); k.weight(w, head_weight); out.append((w, "Eyes"))
             # iris: a shallow bowl, so the eye keeps looking at you from the side
-            NA, NR = 32, 4; ra, th = np.linspace(0, 1, NR + 1), np.linspace(0, 2 * math.pi, NA + 1)[:-1]; G = s.g; V, uv = [s.world(sd, G["x"], G["y"], IRIS + .04)], [(.5, .5)]
+            NA, NR = 40, 3; ra, th = np.linspace(0, 1, NR + 1), np.linspace(0, 2 * math.pi, NA + 1)[:-1]; G = s.g; V, uv = [s.world(sd, G["x"], G["y"], IRIS + .04)], [(.5, .5)]
             for r in ra[1:]:
                 for t in th: a, b = r * math.sin(t), r * math.cos(t); V.append(s.world(sd, G["x"] + a * G["rx"], G["y"] + b * G["ry"], IRIS + .04 - .10 * r * r)); uv.append((.5 + sd * a / 2.12, .5 + b / 2.12))
             F = [(0, 1 + i, 1 + (i + 1) % NA) for i in range(NA)] + [(1 + r * NA + i, 1 + (r + 1) * NA + i, 1 + (r + 1) * NA + (i + 1) % NA, 1 + r * NA + (i + 1) % NA) for r in range(NR - 1) for i in range(NA)]; o = k.mesh("Iris", V, [f[::-1] if sd > 0 else f for f in F], ["Iris"], uv=uv, fix_normals=False, group="Face"); k.weight(o, ew); out.append((o, "Iris"))
             for h in ep.highlights(s.p):   # same side of both eyes, as if one window lit them
                 q = h * (sd * G["rx"], G["ry"]) + (G["x"], G["y"]); V = [s.world(sd, *q.mean(0), LIGHT)] + [s.world(sd, *p, LIGHT) for p in q]; n = len(q); F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; o = k.mesh("Light", V, F, ["EyeLight"], uv=[(.5, .5)] * len(V), fix_normals=False, group="Face"); k.weight(o, ew); out.append((o, "Iris"))
             # upper lashes: they stand off the skin, more toward the outer side
-            lo, hi = e.band(); n = len(lo); ku = np.concatenate([e.end * np.linspace(0, 1, 90) ** 1.15, np.full(n - 90, e.end)]); j = np.unique(np.r_[np.arange(0, 90, 3), np.arange(89, n, 2), n - 1]); lo, hi, ku = lo[j], hi[j], ku[j]; cu = np.linspace(0, 1, len(j)); st = .04 + .20 * ep.step(cu, .05, .75); parts = []
-            rows = [lo + (hi - lo) * v for v in (0, .5, 1)]; o = s.strip("Lash", sd, rows, "Lash", [[(np.clip(c, .01, .99), v) for c in cu] for v in (.02, .5, .98)], [-.03 - .3 * st, -.04 - st, -.02 - .75 * st]); fw = np.clip((j - 89) / (n - 90), 0, 1) ** .7; parts.append((o, [(r, ku, fw) for r in rows]))
+            lo, hi, ku, fw = e.band(); n = len(lo); j = np.unique(np.r_[np.arange(0, 80, 3), 79, np.arange(80, n, 3), n - 1]); lo, hi, ku, fw = lo[j], hi[j], ku[j], fw[j]; tu = np.clip(ku * .90 + fw * .10, .004, .996); st = .04 + .20 * ep.step(ku, .05, .75); parts = []
+            rows = [lo + (hi - lo) * v for v in (0, .5, 1)]; o = s.strip("Lash", sd, rows, "Lash", [[(c, v) for c in tu] for v in (.01, .5, .99)], [-.03 - .3 * st, -.04 - st, -.02 - .75 * st]); parts.append((o, [(r, ku, fw) for r in rows]))
             for (u, *_), q in zip(s.p.get("lash", {}).get("spikes", []), e.spikes()):
-                m = len(q) // 2; a, b = q[:m], q[m:][::-1]; f = np.linspace(0, 1, m); b0 = .07 + .20 * ep.step(u, .05, .75); rows = [a[::2], b[::2]]; f = f[::2]; o = s.strip("Point", sd, rows, "Lash", [[(np.clip(.15 + .60 * u, 0, 1), .85)] * len(f)] * 2, [-(b0 + .12 * f)] * 2); parts.append((o, [(r, np.full(len(r), u * e.end), .75 * f) for r in rows]))
+                m = len(q) // 2; a, b = q[:m], q[m:][::-1]; f = np.linspace(0, 1, m); b0 = .07 + .20 * ep.step(u, .05, .75); rows = [b[::2], a[::2]]; f = f[::2]; tu = np.linspace(.12, .5, len(f)) if u < .3 else np.linspace(.60, .97, len(f)); o = s.strip("Point", sd, rows, "Lash", [[(c, v) for c in tu] for v in (.02, .98)], [-(b0 + .12 * f)] * 2); parts.append((o, [(r, np.full(len(r), u), .75 * f) for r in rows]))
             for o, rw in parts:
                 k.weight(o, head_weight); P, uu, fr = (np.concatenate(q) for q in zip(*rw)); co = A([tuple(v.co) for v in o.data.vertices]); off = co[:, 1] - A([s.y(*p) for p in P])
                 for nme in s.X: Q = s.move_lash(P, uu, nme, fr); s.keys(o, nme, sd, {i: (sd * (s.ec[0] + q[0] * cm), s.y(*q) + off[i], s.ec[1] + q[1] * cm) for i, q in enumerate(Q)})
                 out.append((o, "Eyes"))
-            P, wd = e.outer_line(); r = ep.ribbon(P, wd); m = len(P); rows = [r[:m][::2], r[m:][::-1][::2]]; o = s.strip("Outer", sd, rows, "Lash", [[(.99, .02)] * len(rows[0])] * 2, [np.full(len(rows[0]), -.03)] * 2); k.weight(o, head_weight); Pn = np.concatenate(rows)
-            for nme in s.X:
-                Q = s.move_skin(np.concatenate([P[::2], P[::2]]), nme); c = np.concatenate([P[::2], P[::2]]); f = .25 if s.X[nme].get("shut") else 1; Q[:, 1] = s.lid(nme)[0](np.clip(e.u(Q[:, 0]), 0, 1)) if s.X[nme].get("shut") else Q[:, 1]; Q = Q + (Pn - c) * f; s.keys(o, nme, sd, {i: s.world(sd, *q, -.03) for i, q in enumerate(Q)})
+            # the wedge folds round the outer corner, tucked behind the upper lashes, and follows the lower lid
+            P0, P1, uu, fr = (v[::2] for v in e.wrap(21)); n = len(uu); bk = -.07 - .07 * fr; P0 = P0 + np.stack([0 * fr, .10 * fr], 1); rows = [P1, (P0 + P1) / 2, P0]; o = s.strip("Wrap", sd, rows, "Lash", [[(c, v) for c in np.linspace(.93, .985, n)] for v in (.98, .5, .02)], [bk, bk - .02, bk]); k.weight(o, head_weight)
+            for nme in s.X: d = s.lid(nme)[1](uu) - e.lower(uu); f = .45 if s.X[nme].get("shut") else 1; Q0 = P0 + np.stack([0 * d, d], 1); Q1 = Q0 + (P1 - P0) * np.stack([np.ones(n), np.where(fr > .98, 1, f)], 1); s.keys(o, nme, sd, {i: s.world(sd, *q, bk[i % n]) for i, q in enumerate(np.concatenate([Q1, (Q0 + Q1) / 2, Q0]))})
             out.append((o, "Eyes")); a, b = e.brow(25); kk = np.linspace(0, 1, 25); rows = [a, b]; o = s.strip("Brow", sd, rows, "Brow", [[(np.clip(c, .004, .996), .5) for c in kk]] * 2, [np.full(25, -.06)] * 2); k.weight(o, head_weight)
             for nme, (dz, tl, ar) in BROW.items(): Q = np.concatenate(rows).copy(); c = np.concatenate([kk, kk]); Q[:, 1] += dz + tl * (c - .4) + ar * (1 - (2 * c - 1) ** 2); s.keys(o, nme, sd, {i: s.world(sd, *q, -.06) for i, q in enumerate(Q)})
             out.append((o, "Eyes"))
