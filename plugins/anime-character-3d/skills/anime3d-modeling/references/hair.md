@@ -1,6 +1,6 @@
 # Hair
 
-Basis: failures below were seen in this project's tests and in published tests of code-made hair. Hair is the weakest part to make from code: expect a generic result, and plan a generated or artist-made source for hero characters.
+Basis: failures below were seen in this project's tests. This page is the quick version for mock-ups with `k.strand` and `k.scalp`. For a finished character use the `anime3d-hair` skill: same rules, with painted strands and finer points.
 
 ## Build order
 

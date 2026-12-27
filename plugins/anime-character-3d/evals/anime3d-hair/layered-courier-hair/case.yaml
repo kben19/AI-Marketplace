@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: layered-courier-hair
+expected_outcome: |
+  Builds original short hair with locks of different size and fine points, and looks at pictures from several sides before reporting.

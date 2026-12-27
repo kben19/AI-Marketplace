@@ -42,7 +42,7 @@ Corner angles and tilt decide the mood, iris size the age, highlights the energy
 8. **Highlights:** one large, one small opposite, at most two sparks. Same side on both eyes.
 9. **Upper lash:** a wedge, not a band. Thin at the inner corner, heavy at the outer one, folding round it onto the lower lid. Made of strands with a lighter plane inside. One large point sweeps out near the end, one small one sits over the iris, fine ones leave at the inner corner.
 10. **Lower lash:** loose flecks, wide at the root, uneven in length and spacing, a little below the edge.
-11. **Eyelid:** the plane between lash and fold is darker than the skin, with a soft upper edge (`lid.edge`; smaller = harder) and a small light in the middle. Two fine short fold lines, tapering, never one long arc. Wide soft socket shadow, faint flush under the eye.
+11. **Eyelid:** the plane between lash and fold is only a breath darker than the skin: measured on the render, at most 10 of 255 steps. More, or more orange, and the lid looks lit or made up, worst when closed. Soft upper edge (`lid.edge`; smaller = harder) and a small light in the middle. Two fine short fold lines, tapering, never one long arc. Wide soft socket shadow, faint flush under the eye.
 12. **Brow:** softer than the lash, fades out at the inner end.
 
 ## Check list

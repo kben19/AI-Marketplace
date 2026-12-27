@@ -145,15 +145,15 @@ def highlights(p):
     return out
 
 # ---------- skin around the eye, shared by the 2D sheet and the 3D face texture ----------
-SKIN = dict(base="fff1e6", warm="fad2bd", rose="f5aaa0", deep="dca48f", line="7d5248")
+SKIN = dict(base="fff1e6", warm="f8d5c6", rose="f5aaa0", deep="dca48f", line="7d5248")
 def paint_skin(C, eye, side_x, k=SKIN, fold=True):
-    """Shaded lid plane, soft socket, fine fold lines, pale lower rim. side_x: canvas x of the eye centre and sign, e.g. (4.2, 1). skin tuning: preset['lid'] = shade, edge (blur of the fold side, small = crisp), corner (colour at the outer corner), under (below the eye)."""
-    cx, sg = side_x; T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); U = (C.X - cx) * sg; w = eye.w; m = C.mask(T(eye.outline())) > .5; D = distance_transform_edt(~m) / C.k; h = C.Z - eye.base(np.clip(eye.u(U), 0, 1)); up = step(h, -.2, 1.0); E = lambda s_: np.exp(-(D / s_) ** 2); q = {**dict(shade=.52, edge=.07, corner=.22, under=.30), **eye.p.get("lid", {})}
-    C.im = mul(C.im, k["warm"], (.26 * E(1.25) + .20 * E(.6)) * up)                                                                            # socket: wide and soft
+    """Shaded lid plane, soft socket, fine fold lines, pale lower rim. side_x: canvas x of the eye centre and sign, e.g. (4.2, 1). skin tuning: preset['lid'] = shade, edge (blur of the fold side, small = crisp), corner (colour at the outer corner), under (below the eye), socket (warmth around the eye), light (glint on the lid, for make-up looks)."""
+    cx, sg = side_x; T = lambda P: np.asarray(P) * (sg, 1) + (cx, 0); U = (C.X - cx) * sg; w = eye.w; m = C.mask(T(eye.outline())) > .5; D = distance_transform_edt(~m) / C.k; h = C.Z - eye.base(np.clip(eye.u(U), 0, 1)); up = step(h, -.2, 1.0); E = lambda s_: np.exp(-(D / s_) ** 2); q = {**dict(shade=.10, edge=.16, corner=.10, under=.20, socket=.28, light=0.0), **eye.p.get("lid", {})}
+    C.im = mul(C.im, k["warm"], q["socket"] * (.26 * E(1.25) + .20 * E(.6)) * up)                                                                            # socket: wide and soft
     u = np.linspace(0, 1, 60); win = step(u, 0, .28) * (1 - step(u, .72, 1.0)); z0 = eye.upper(u) + .08; top = np.stack([eye.x(u), z0 + (eye.fold_curve(u) - z0) * win], 1); lid = np.concatenate([np.stack([eye.x(u), eye.upper(u)], 1), top[::-1]])
-    lm = C.mask(T(lid), q["edge"]); C.im = mul(C.im, k["warm"], q["shade"] * lm); C.im = mul(C.im, k["rose"], .20 * lm * E(.62)); C.im = screen(C.im, "fff0e4", .22 * lm * np.exp(-((U + .05 * w) / (.16 * w)) ** 2) * np.exp(-((D - .62) / .14) ** 2))   # the lid is a plane: darker than the skin, small light on its middle
-    C.im = over(C.im, "fee6d8", .85 * lm * (1 - step(D, .10, .24)) * step(eye.u(U), -.02, .08))   # hidden under the lashes; it becomes the lid when the eye closes, so keep it light
-    ti = eye.tip(); C.im = mul(C.im, k["rose"], q["corner"] * np.exp(-(((U - ti[0] + .55) / 1.0) ** 2 + ((C.Z - ti[1] - .28) / .50) ** 2))); C.im = mul(C.im, k["warm"], .24 * np.exp(-(((U + w * .52) / .80) ** 2 + ((C.Z - eye.base(0) - .75) / .95) ** 2)))   # outer eyeshadow, inner corner
+    lm = C.mask(T(lid), q["edge"]); C.im = mul(C.im, k["warm"], q["shade"] * lm); C.im = mul(C.im, k["rose"], .03 * lm * E(.62)); C.im = screen(C.im, "fff0e4", q["light"] * lm * np.exp(-((U + .05 * w) / (.16 * w)) ** 2) * np.exp(-((D - .62) / .14) ** 2))   # the lid is a plane: a breath darker than the skin, never lighter or more orange, or it looks lit from inside
+    C.im = over(C.im, rgb(k["base"]) * (1 - .10 * (1 - rgb(k["warm"]))), .85 * lm * (1 - step(D, .10, .24)) * step(eye.u(U), -.02, .08))   # hidden under the lashes; it becomes the lid when the eye closes, so keep it light
+    ti = eye.tip(); C.im = mul(C.im, k["rose"], q["corner"] * np.exp(-(((U - ti[0] + .55) / 1.0) ** 2 + ((C.Z - ti[1] - .28) / .50) ** 2))); C.im = mul(C.im, k["warm"], .20 * q["socket"] * np.exp(-(((U + w * .52) / .80) ** 2 + ((C.Z - eye.base(0) - .75) / .95) ** 2)))   # outer eyeshadow, inner corner
     lo = 1 - up; C.im = mul(C.im, k["rose"], q["under"] * E(.34) * lo * step(U, -.30 * w, .15 * w)); C.im = mul(C.im, k["warm"], .30 * np.exp(-((D - .46) / .10) ** 2) * lo * np.exp(-((U - .02 * w) / (.30 * w)) ** 2))   # flush under the eye, hint of the lower lid
     v = np.linspace(.10, .94, 50); C.im = over(C.im, "fff7f1", .70 * C.stroke(T(np.stack([eye.x(v), eye.lower(v) - .035], 1)), .022 * np.sin(math.pi * np.linspace(.05, .95, 50)) ** .5, .006))   # wet rim instead of a dark outline
     if fold:

@@ -28,7 +28,7 @@ description: Runs an original 3D anime character project from 2D art to exported
 |---|---|---|---|---|
 | 1 | Concept | anime3d-concept | `character.json` passes `check_spec.py` | G1 owner |
 | 2 | Blockout | anime3d-modeling | body, head and hair masses; front and side match the reference | G2 QA |
-| 3 | Face and hair | anime3d-face, anime3d-modeling | finished head | G3 owner |
+| 3 | Face and hair | anime3d-face, anime3d-hair | finished head | G3 owner |
 | 4 | Outfit and surface | anime3d-modeling, anime3d-surface | full look, all angles | G4 owner |
 | 5 | Rig | anime3d-rigging | skeleton, weights, expressions, physics bones | G5 QA |
 | 6 | Export | anime3d-export | one checked file per target | G6 QA |

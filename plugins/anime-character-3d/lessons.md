@@ -5,6 +5,9 @@ Format: date | character | what happened | cause | what worked | promoted to
 
 | Date | Character | What happened | Cause | What worked | Promoted to |
 |---|---|---|---|---|---|
+| 2026-12-27 | chizuru | Owner: eyelids look highlighted against the face | orange tint up to 30 steps from the skin plus a painted glint; the first fix looked fine open, not closed | tint down to 5-11 steps, glint off by default; measure the closed lid on the render | anime3d-face |
+| 2026-12-27 | chizuru | Hair far below the level of the eyes: flat colour, even shine band, blunt locks | strips of one width in one colour, painted detail impossible without UVs | new skill: lock table, blades, cells with painted edges, streaked shine | anime3d-hair |
+| 2026-12-27 | chizuru | A comment pasted into a long code line silenced the rest of it, the old model was rendered and judged | one-line code; the build error was printed but the render ran anyway | comments on their own line; stop when the build fails | |
 | 2026-12-27 | chizuru | Owner: eye shape "still too round", lids and proportions not modern, iris good | outline made of ovals, eyes 25% too tall and too close, full lower line, one fold arc | corner angles as settings, measured proportions from the owner's examples, lash wedge with strands, shaded lid plane | anime3d-face |
 | 2026-12-27 | chizuru | Hair tips blunt although their width was 0 | roundness and outline did not shrink with the width | taper width, thickness, roundness and outline together (`blade` in build_head.py) | |
 | 2026-12-27 | chizuru | Owner: eyes "too cartoony and uncanny" although all checks passed | flat strips on the skin, evenly thick lash, four-colour iris, no skin painting | recessed eye, layered iris, lid over the iris, painted face | anime3d-face |

@@ -34,6 +34,7 @@ description: Builds and revises the geometry of original 3D anime characters in 
 | Part | File |
 |---|---|
 | Eyes and painted face | the `anime3d-face` skill |
+| Hair of a finished character | the `anime3d-hair` skill |
 | Head shape, mouth | [references/head-face.md](references/head-face.md) |
 | Hair | [references/hair.md](references/hair.md) |
 | Body, hands, feet | [references/body-hands.md](references/body-hands.md) |
