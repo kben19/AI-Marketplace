@@ -16,7 +16,7 @@ description: Builds and revises the geometry of original 3D anime characters in 
 - **Change one part per round** and compare with the previous version from the same camera (`--framing`).
 - **Reuse the kit.** Build with `scripts/anime3d_kit.py` (read its header for the functions). If a helper is wrong, fix the helper rather than patching the character.
 - **Keep the build repeatable:** save the script as `work/build_<part>.py`, with numbers at the top.
-- **Do not force code where it is weak.** From-scratch faces and flowing hair stay generic. Use the source named in the spec, and say so when a part needs a better one.
+- **Do not force code where it is weak.** Flowing hair from scratch stays generic. Use the source named in the spec, and say so when a part needs a better one.
 
 ## Workflow
 
@@ -33,7 +33,8 @@ description: Builds and revises the geometry of original 3D anime characters in 
 
 | Part | File |
 |---|---|
-| Head, face, eyes, mouth | [references/head-face.md](references/head-face.md) |
+| Eyes and painted face | the `anime3d-face` skill |
+| Head shape, mouth | [references/head-face.md](references/head-face.md) |
 | Hair | [references/hair.md](references/hair.md) |
 | Body, hands, feet | [references/body-hands.md](references/body-hands.md) |
 | Clothing and hard pieces | [references/clothing.md](references/clothing.md) |

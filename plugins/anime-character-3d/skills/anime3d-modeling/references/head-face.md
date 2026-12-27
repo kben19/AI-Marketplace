@@ -11,7 +11,7 @@ Basis: sizes and decal method tested in this project; loops and shading advice a
 
 ## Eyes
 
-- Build eye, lash, crease and brow as separate strips laid on the face (`k.decal`). It is easy to restyle and gives clean blink shapes.
+- Finished characters: use the `anime3d-face` skill. Strips laid on the face (`k.decal`) are for blockouts only: they look like stickers up close.
 - The upper lash carries the character: thickest above the outer third, tapering inward, with a small wing. The lower lash is a short outer stroke.
 - Iris taller than wide, top cut by the upper lid, bottom just touching the lower lid. A gap all round looks startled.
 - Highlights are painted in the texture, the same side on both eyes: mirror the shape, not the highlight.

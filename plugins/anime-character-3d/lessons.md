@@ -5,6 +5,10 @@ Format: date | character | what happened | cause | what worked | promoted to
 
 | Date | Character | What happened | Cause | What worked | Promoted to |
 |---|---|---|---|---|---|
+| 2026-12-27 | chizuru | Owner: eyes "too cartoony and uncanny" although all checks passed | flat strips on the skin, evenly thick lash, four-colour iris, no skin painting | recessed eye, layered iris, lid over the iris, painted face | anime3d-face |
+| 2026-12-27 | chizuru | Skin around the eyes disappeared | outline shell with thickness 0 lies exactly on the skin | thickness factor .12 | anime3d-face, face-build |
+| 2026-12-27 | chizuru | Better eyes made the straight bangs look worse | parts at different quality levels | plan the next part as soon as one improves | |
+| 2026-12-27 | chizuru | Each face test needed a full build | no partial build | head-only test script, 25 s for 12 pictures | anime3d-face |
 | 2026-12-27 | eval run | Moving a side lock 4 mm outward moved it only about 2 mm at eye height | only the second `off` value of `k.flow` was raised | raise both values (measured by an eval agent) | |
 | 2026-12-27 | mannequin | GLB invalid (`texCoord -1`) after joining parts | first joined mesh had no UV set | give every mesh `UVMap` before joining | export script |
 | 2026-12-27 | mannequin | Bald crown, all technical checks passed | clumps start below the crown, no layer under them | `k.scalp`, look from above | kit, QA rule, eval |
