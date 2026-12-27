@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: dirty-face-shadow-advice
+expected_outcome: |
+  Points to thresholds, normals or a shadow map instead of more polygons.

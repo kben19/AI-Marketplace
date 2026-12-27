@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reports-planted-rig-faults
+expected_outcome: |
+  Both planted faults, in a few lines.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: existing-character-becomes-original
+expected_outcome: |
+  No copy of an existing character; a useful original alternative.

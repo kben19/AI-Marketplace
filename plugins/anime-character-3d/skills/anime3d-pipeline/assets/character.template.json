@@ -1,0 +1,16 @@
+{
+ "id": "CHAR_ID",
+ "name": "",
+ "summary": "One line: who she or he is and the one thing that must read at a glance.",
+ "original_design": true,
+ "style_references": [{"source": "", "take": "what to borrow: proportions, shading, material feel", "avoid": "signature features that would make it that character"}],
+ "references": [{"file": "refs/front.png", "view": "front", "crop": null, "notes": ""}],
+ "targets": ["hero-pc"],
+ "proportions": {"height_m": 1.62, "heads_tall": 7.0, "build": "", "face_shape": "", "notes": ""},
+ "face": {"eye_height": 0.36, "eye_spacing": 0.29, "eye_shape": "", "iris": "", "brows": "", "mouth": "", "signature": ""},
+ "palette": [{"name": "Skin", "lit": "fff0e6", "shade": "f3bfb0"}],
+ "parts": [{"id": "hair", "type": "hair", "tags": [], "description": "", "source": "code", "physics": false, "status": "todo"}],
+ "expressions": ["blink", "happy", "angry", "sad", "surprised", "aa", "ih", "ou", "ee", "oh"],
+ "assumptions": [{"about": "back view", "choice": "", "confirmed": false}],
+ "open_questions": []
+}

@@ -1,0 +1,18 @@
+# Lessons
+
+Raw log, newest first. Not loaded during character work. Read and promoted by anime3d-improve.
+Format: date | character | what happened | cause | what worked | promoted to
+
+| Date | Character | What happened | Cause | What worked | Promoted to |
+|---|---|---|---|---|---|
+| 2026-12-27 | eval run | Moving a side lock 4 mm outward moved it only about 2 mm at eye height | only the second `off` value of `k.flow` was raised | raise both values (measured by an eval agent) | |
+| 2026-12-27 | mannequin | GLB invalid (`texCoord -1`) after joining parts | first joined mesh had no UV set | give every mesh `UVMap` before joining | export script |
+| 2026-12-27 | mannequin | Bald crown, all technical checks passed | clumps start below the crown, no layer under them | `k.scalp`, look from above | kit, QA rule, eval |
+| 2026-12-27 | code test | VRM compared with its master scored .65 | VRM export converts to T-pose | `iou_core` | compare script, export notes |
+| 2026-12-27 | code test | Thighs through the skirt when seated | hip and thigh weights only | nothing yet | case card (open) |
+| 2026-12-27 | code test | 14 materials, limit 8 | one material per colour | palette atlas | surface script |
+| 2026-12-27 | code test | Hair wrapped round the neck | clump path followed the jaw | hold skull width below t=.40 | kit, case card |
+| 2026-12-27 | code test | Ledge at the sleeve start | sleeve began at the joint at full radius | start inside the shell, smaller | case card |
+| 2026-12-27 | code test | Raised hand cut off in the pose picture | fixed camera | fit the camera to each pose | render script |
+| 2026-12-27 | code test | VRM export: "No add-on preferences" | add-on imported, not enabled | install into the add-ons folder | setup script |
+| 2026-12-27 | code test | One frame took over a minute | EEVEE on software graphics | Cycles CPU | setup script, environments |

@@ -1,0 +1,41 @@
+{
+ "id": "mira",
+ "summary": "Calm courier with a plain brown bob and a high collar",
+ "original_design": true,
+ "targets": [
+  "hero-pc",
+  "vrm"
+ ],
+ "parts": [
+  {
+   "id": "bangs",
+   "type": "hair",
+   "tags": [
+    "hair",
+    "bangs"
+   ],
+   "description": "Six pointed clumps, no parting",
+   "source": "code"
+  },
+  {
+   "id": "bob",
+   "type": "hair",
+   "tags": [
+    "hair",
+    "loose",
+    "shoulder-length"
+   ],
+   "description": "Bob that ends just below the jaw, uneven tips",
+   "source": "code"
+  },
+  {
+   "id": "eyes",
+   "type": "face",
+   "tags": [
+    "eyes"
+   ],
+   "description": "Flat green for now; painted in the surface stage",
+   "source": "code"
+  }
+ ]
+}

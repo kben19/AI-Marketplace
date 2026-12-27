@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: single-front-view-lists-guesses
+expected_outcome: |
+  A complete spec whose hidden sides are written down as unconfirmed assumptions.
+context:
+  scaffold_script: place-files.sh

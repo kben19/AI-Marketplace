@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: long-hair-clears-the-neck
+expected_outcome: |
+  Side locks hang straight from the width of the head and do not follow the jaw.
+context:
+  scaffold_script: place-files.sh

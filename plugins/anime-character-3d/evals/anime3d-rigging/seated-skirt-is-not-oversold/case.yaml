@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: seated-skirt-is-not-oversold
+expected_outcome: |
+  Honest about the known limit, with a plan and a test.

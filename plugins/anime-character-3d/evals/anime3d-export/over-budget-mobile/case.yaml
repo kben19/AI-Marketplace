@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: over-budget-mobile
+expected_outcome: |
+  A measured no: materials and meshes are over the mobile Medium limits, triangles are fine.
+context:
+  scaffold_script: place-files.sh
