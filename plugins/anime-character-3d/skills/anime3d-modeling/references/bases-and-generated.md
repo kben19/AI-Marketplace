@@ -1,6 +1,6 @@
 # Starting from VRoid or a generated mesh
 
-Basis: provisional. Collected from the owner's VRoid experience and published reports; not yet run through this pipeline. Record what happens on first use.
+Basis: provisional. Three VRoid files and one Tripo character were measured (`anime3d-study`), but no character was built on such a base yet. Record what happens on first use.
 
 ## VRoid base
 

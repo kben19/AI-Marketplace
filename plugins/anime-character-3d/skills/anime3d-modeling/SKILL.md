@@ -22,7 +22,7 @@ description: Builds and revises the geometry of original 3D anime characters in 
 
 1. Read the part's entry in `character.json`. Match its tags in [references/cases/INDEX.md](references/cases/INDEX.md) and open only the cards that match.
 2. Open the reference for the part type (below).
-3. Block it out with few polygons. Check front and side with `../anime3d-qa/scripts/compare_ref.py`. Fix proportion bands above 8% before going on.
+3. Block it out with few polygons. Put it beside the drawing at the same scale with `../anime3d-qa/scripts/beside_ref.py`, and measure front and side with `../anime3d-qa/scripts/compare_ref.py`. Fix proportion bands above 8% before going on.
 4. Refine: large shapes, then medium, then small.
 5. Run `../anime3d-qa/scripts/inspect_model.py MODEL --stage model` and `../anime3d-qa/scripts/render_sheet.py MODEL --out DIR --framing FILE --sheets face,clay,wire`. Open the images.
 6. List what is still wrong, worst first, with the view where it shows. Fix the worst, repeat. The pipeline's stop rule applies.
@@ -35,8 +35,11 @@ description: Builds and revises the geometry of original 3D anime characters in 
 |---|---|
 | Eyes and painted face | the `anime3d-face` skill |
 | Hair of a finished character | the `anime3d-hair` skill |
+| Clothes of a finished character | the `anime3d-cloth` skill |
+| Finished head from numbers | `../anime3d-face/scripts/head_build.py` |
 | Head shape, mouth | [references/head-face.md](references/head-face.md) |
 | Hair | [references/hair.md](references/hair.md) |
-| Body, hands, feet | [references/body-hands.md](references/body-hands.md) |
-| Clothing and hard pieces | [references/clothing.md](references/clothing.md) |
+| Body, hands, feet | `scripts/body_kit.py`, [references/body-hands.md](references/body-hands.md) |
+| Cut-out metal ornaments | `scripts/openwork.py` |
+| Hard pieces, clothing mock-ups | [references/clothing.md](references/clothing.md) |
 | Starting from VRoid or an AI-generated mesh | [references/bases-and-generated.md](references/bases-and-generated.md) |

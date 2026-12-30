@@ -1,6 +1,6 @@
 # Building the hair in 3D
 
-Basis: tested on one character and three further styles in Blender; exports checked as GLB, FBX and VRM files, not in an engine.
+Basis: tested on two characters and three further styles in Blender; exports checked as GLB, FBX and VRM files, not in an engine. `fan`, `sweep` and `bun` were used on one character.
 
 ## How the kit works
 
@@ -11,6 +11,9 @@ Basis: tested on one character and three further styles in Blender; exports chec
 - **Under layers** (`under` cell) close crown, forehead and back. They are always in shadow. Give them `saw` or `hem`, never a straight edge.
 - **Shoulders:** `fitter` makes one height field from the clothes for all locks, so layers stay in order.
 - **Tied hair:** `comb` with `tie` runs from the hairline over the head to the tie; `path` makes the tail. Both take widths in metres.
+- **Parted or swept hair:** `fan` spreads locks between two or three guide lines that start at the parting. Small `jit`, `comb_lean` 1 for a swept fringe. A single odd lock is a `sweep`.
+- **Bun:** `bun()` gives crescents that start behind the rim and end near the middle. They must reach 2-5 degrees from the axis, or the bun is open in the middle.
+- **Dyed tips:** `v_by_z` lets the colour follow the height, so one gradient runs through the whole bun. Separate light locks look like stripes.
 - **Shadow on the forehead** is thin geometry of the hair object, so it leaves with the hair when the owner swaps styles.
 
 ## Weights
@@ -28,4 +31,5 @@ Fringe to the head only. Side locks: two bones each. Back: five chains of four. 
 | Hard flat strip between fringe and forehead | straight lower edge of the under layer | `saw`, and end it behind the slits |
 | Dark teeth under short hair | under layer without a real inside | two-sided sheet (done for `under`) |
 | Pale flecks on the iris | shadow of the fringe reaches the eye | `zmin` above the upper lash |
+| Head too tall and wide | skull top set at the top of the drawn hair | skull 2-3 cm lower than the hair; compare beside the sheet |
 | Combed hair crosses the cheek | hairline too low in front of the ear | raise the hairline between 80 and 120 degrees |

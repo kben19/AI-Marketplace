@@ -29,10 +29,12 @@ description: Runs an original 3D anime character project from 2D art to exported
 | 1 | Concept | anime3d-concept | `character.json` passes `check_spec.py` | G1 owner |
 | 2 | Blockout | anime3d-modeling | body, head and hair masses; front and side match the reference | G2 QA |
 | 3 | Face and hair | anime3d-face, anime3d-hair | finished head | G3 owner |
-| 4 | Outfit and surface | anime3d-modeling, anime3d-surface | full look, all angles | G4 owner |
+| 4 | Outfit and surface | anime3d-cloth, anime3d-surface | full look, all angles | G4 owner |
 | 5 | Rig | anime3d-rigging | skeleton, weights, expressions, physics bones | G5 QA |
 | 6 | Export | anime3d-export | one checked file per target | G6 QA |
 | 7 | Acceptance | anime3d-qa | final sheets | G7 owner |
+
+The owner sends a 3D model or preset to learn from: anime3d-study, before the stage that it helps.
 
 Load this skill plus the one for the current stage, not all of them. Every gate runs anime3d-qa. A failed gate returns to the stage that caused the defect.
 

@@ -29,6 +29,7 @@ w = bpy.data.worlds.new("QA"); sc.world = w; w.use_nodes = True; w.node_tree.nod
 sun = bpy.data.objects.new("QASun", bpy.data.lights.new("QASun", "SUN")); sun.data.energy = 2.2; sun.data.angle = .05; sun.rotation_euler = (math.radians(50), 0, math.radians(-30)); sc.collection.objects.link(sun)
 cam = bpy.data.objects.new("QACam", bpy.data.cameras.new("QACam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.data.clip_end = 100
 
+L0 = list(sc["toon_light"]) if "toon_light" in sc else None
 def bounds(objs):
     dg = bpy.context.evaluated_depsgraph_get(); P = []
     for o in objs:
@@ -46,6 +47,7 @@ else:
 
 def shot(name, centre, scale, az, el=0, res=None):
     t = Vector(centre); A, E = math.radians(az), math.radians(el)
+    if L0 is not None: c_, s_ = math.cos(A), math.sin(A); sc["toon_light"] = [c_ * L0[0] - s_ * L0[1], s_ * L0[0] + c_ * L0[1], L0[2]]   # light turns with the camera
     cam.location = t + Vector((math.sin(A) * math.cos(E), -math.cos(A) * math.cos(E), math.sin(E))) * 10
     cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler(); cam.data.ortho_scale = scale
     sc.render.resolution_x = sc.render.resolution_y = res or a.size; p = os.path.join(a.out, name + ".png"); sc.render.filepath = p

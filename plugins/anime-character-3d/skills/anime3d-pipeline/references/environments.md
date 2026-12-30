@@ -5,7 +5,7 @@ Basis: tested in Claude's cloud workspace, Dec 2026 (2 CPU, 7 GB RAM, no GPU, Py
 | Task | Cloud | Owner's PC |
 |---|---|---|
 | Modelling, rigging, sheets, GLB/FBX/VRM export | yes | yes (`blender -b -P script.py -- args`, or `pip install bpy`) |
-| VRoid Studio | no (Windows or Mac app) | yes |
+| VRoid Studio | no (Windows or Mac app); VRM files exported from it can be measured with anime3d-study | yes |
 | AI 3D generators (Tripo, Meshy, Rodin) | only if the owner allows the site in Settings > Capabilities, or attaches the file | yes, on their site |
 | Unity, VRChat upload, in-game mod test | no | yes |
 

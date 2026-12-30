@@ -10,7 +10,7 @@ import json, os, shutil, subprocess, sys, tempfile
 
 VRM_TAG = "v4.10.8"  # supports Blender 4.2 up to (not including) 5.4; bump together with bpy
 VRM_REPO = "https://github.com/saturday06/VRM-Addon-for-Blender"
-PY_PKGS = ["bpy", "numpy", "scipy", "pillow"]
+PY_PKGS = ["bpy", "numpy", "scipy", "pillow", "scikit-image"]
 
 PROBE = r'''
 import json, bpy, addon_utils, time, os, tempfile

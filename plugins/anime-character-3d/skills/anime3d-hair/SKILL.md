@@ -27,4 +27,4 @@ description: Designs and builds original anime hair for 3D characters - fringe, 
 ## Load when needed
 
 - [references/hair-design.md](references/hair-design.md): styles and what they say, sizes, points, colour, check list
-- [references/hair-build.md](references/hair-build.md): how the kit works, tied hair, defects and causes
+- [references/hair-build.md](references/hair-build.md): how the kit works, tied and parted hair, buns, defects and causes

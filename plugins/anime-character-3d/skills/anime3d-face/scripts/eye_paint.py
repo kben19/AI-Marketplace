@@ -125,8 +125,9 @@ def iris(p, size=1024):
     im = screen(im, c["glow"], .62 * step(-Y, .15, .95) * np.exp(-((r - .74) / .20) ** 2)); im = screen(im, c["glow"], .28 * np.exp(-((X / .42) ** 2 + ((Y + .62) / .22) ** 2)))   # light pooled at the bottom
     # pupil with a soft lighter ring below it
     ps, py = c["pupil_size"], c["pupil_y"]; dx, dy = X / ps, (Y - py) / ps
-    d = {"round": np.hypot(dx, dy / 1.12), "oval": np.hypot(dx / .78, dy / 1.35), "slit": np.hypot(dx / (.34 * np.sqrt(np.clip(1 - (dy / 1.75) ** 2, .02, 1)) + .02), 0 * dy) * (np.abs(dy) < 1.75) + 9 * (np.abs(dy) >= 1.75), "ring": np.hypot(dx, dy / 1.1), "star": np.hypot(dx, dy) * (1 + .34 * np.cos(4 * np.arctan2(dy, dx) + math.pi)) * 1.0}[c["pupil_shape"]]
+    d = {"round": np.hypot(dx, dy / 1.12), "oval": np.hypot(dx / .78, dy / 1.35), "slit": np.hypot(dx / (.34 * np.sqrt(np.clip(1 - (dy / 1.75) ** 2, .02, 1)) + .02), 0 * dy) * (np.abs(dy) < 1.75) + 9 * (np.abs(dy) >= 1.75), "ring": np.hypot(dx, dy / 1.1), "drop": np.hypot(dx / (.86 * np.clip(1.12 - .62 * np.clip(dy, -1, 1.7), .10, 1.25)), (dy - .15) / 1.32), "star": np.hypot(dx, dy) * (1 + .34 * np.cos(4 * np.arctan2(dy, dx) + math.pi)) * 1.0}[c["pupil_shape"]]
     im = screen(im, c["low"], .55 * np.exp(-((d - 1.30) / .20) ** 2) * (.25 + .75 * step(-Y, -.3, .4))); im = over(im, c["pupil"], (1 - step(d, .88, 1.10)) * .97); im = screen(im, c["mid"], .55 * (1 - step(np.hypot(dx / .75, (dy + .52) / .42), .2, 1.0)) * (d < 1))
+    if c.get("pupil_line"): im = over(im, c["pupil_line"], .85 * np.exp(-((d - 1.02) / .085) ** 2) * step(-dy, -1.9, .4)); im = screen(im, c["glow"], .35 * np.exp(-((dx / .5) ** 2 + ((dy + .62) / .30) ** 2)))     # light pupil with a drawn edge
     if c["pupil_shape"] == "ring": im = over(im, c["low"], (1 - step(np.abs(d - .52), .10, .20)) * .8)
     # shadow of the upper lid with an uneven hand-painted edge, then cool light reflected in the dark
     edge = c["shadow"] - .16 * X ** 2 + .035 * np.sin(7 * X + c["seed"]) + .020 * np.sin(17 * X + 2 * c["seed"]); sh = step(Y, edge - .10, edge + .16); im = mul(im, c["top"], .72 * sh); im = mul(im, c["dark"], .45 * step(Y, edge - .42, edge + .05))

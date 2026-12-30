@@ -110,7 +110,7 @@ class Face:
         def mat(n, a, b=None, t=.2):
             i = sv(n.lower(), a); i.pack(); m = s.k.toon(n, "ffffff", "ffffff", img=i, outline=0); m["export_texture"] = i.name; s.tex[n] = i
             if b is not None:   # two-tone: lit and shade picture, split by the light
-                j = sv(n.lower() + "_shade", b); j.pack(); m["export_shade_texture"] = j.name; m["export_outline"] = .0009; nt = m.node_tree; N, L = nt.nodes.new, nt.links.new; t2, g, d, mr, mx = N("ShaderNodeTexImage"), N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeMix"); mx.data_type = "RGBA"; t2.image = j; d.operation = "DOT_PRODUCT"; d.inputs[1].default_value = tuple(s.k.LIGHT); mr.inputs[1].default_value, mr.inputs[2].default_value = 2 * t - 1 - .05, 2 * t - 1 + .05
+                j = sv(n.lower() + "_shade", b); j.pack(); m["export_shade_texture"] = j.name; m["export_outline"] = .0009; nt = m.node_tree; N, L = nt.nodes.new, nt.links.new; t2, g, d, mr, mx = N("ShaderNodeTexImage"), N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeMix"); mx.data_type = "RGBA"; t2.image = j; d.operation = "DOT_PRODUCT"; s.k.light_in(nt, d.inputs[1]); mr.inputs[1].default_value, mr.inputs[2].default_value = 2 * t - 1 - .05, 2 * t - 1 + .05
                 t1 = next(x for x in nt.nodes if x.type == "TEX_IMAGE" and x != t2); em = next(x for x in nt.nodes if x.type == "EMISSION"); L(g.outputs["Normal"], d.inputs[0]); L(d.outputs["Value"], mr.inputs[0]); L(mr.outputs[0], mx.inputs["Factor"]); L(t2.outputs[0], mx.inputs[6]); L(t1.outputs[0], mx.inputs[7]); L(mx.outputs[2], em.inputs[0])
             return m
         mat("Face", lit, shade, thr); mat("Iris", ep.iris(s.p, 1024))

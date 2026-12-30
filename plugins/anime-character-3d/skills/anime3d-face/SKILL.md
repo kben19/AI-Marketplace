@@ -20,7 +20,7 @@ description: Designs and builds original anime eyes and painted faces for 3D cha
 
 1. From the spec, choose the type and the impression ([references/eye-design.md](references/eye-design.md), first table). Copy the nearest preset of `assets/eye_presets.json` into the project (`design/eyes.json`) and change shape, colours, pattern, highlights, lashes and brow.
 2. `python3 scripts/eye_paint.py sheet design/eyes.json OUT.png`. Open it, fix the worst point, repeat. Show the owner two or three candidates if the type is open.
-3. In the head build, use `scripts/face_kit.py` (its header lists the calls): cut the openings, paint the face, add the eyes. Set the Solidify outline's vertex group to `OutlineMask` with `thickness_vertex_group` about .12; 0 makes the skin vanish.
+3. For a whole head start with `scripts/head_build.py`: skull, eyes, ears, mouth and 13 shapes from numbers. For an existing head use `scripts/face_kit.py` (its header lists the calls): cut the openings, paint the face, add the eyes. Set the Solidify outline's vertex group to `OutlineMask` with `thickness_vertex_group` about .12; 0 makes the skin vanish.
 4. Write a test that builds only the head and renders six views and six expressions at texture size 1024. It should take under half a minute.
 5. Render the exported file as well, not only the master.
 

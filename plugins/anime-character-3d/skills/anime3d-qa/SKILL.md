@@ -22,9 +22,10 @@ description: Reviews 3D anime characters and their exports with measured technic
 1. `python3 scripts/inspect_model.py MODEL --stage model|rig|export --target <target> --json reviews/<v>.json`
 2. `python3 scripts/render_sheet.py MODEL --out reviews/<v> --framing framing.json` (about a minute for all sheets)
 3. Open the sheets one at a time in this order: `turnaround`, `face`, `clay`, `poses`, `expressions`, `wire`. Write down what you see before you read the maker's notes.
-4. With a straight reference view: `python3 scripts/compare_ref.py reviews/<v>/front.png refs/front.png --out reviews/<v>/overlay.png`
-5. Score with [references/rubric.md](references/rubric.md).
-6. Write the report. Copy open defects to `STATE.md`.
+4. With a drawn sheet: `python3 scripts/beside_ref.py MODEL character.json OUT.png` puts drawing and model side by side at one scale. Then measure a straight view: `python3 scripts/compare_ref.py reviews/<v>/front.png refs/front.png --out reviews/<v>/overlay.png`
+5. Single spots, such as armhole, collar or bun: `python3 scripts/quick_shots.py`, also as clay.
+6. Score with [references/rubric.md](references/rubric.md).
+7. Write the report. Copy open defects to `STATE.md`.
 
 ## Report
 

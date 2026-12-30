@@ -1,6 +1,6 @@
 # Building the face
 
-Basis: tested on one character and with 6 presets on the same head, in Blender and in the exported GLB and VRM. Not tested in a game engine.
+Basis: tested on two characters and with 6 presets on the same head, in Blender and in the exported GLB and VRM. Not tested in a game engine.
 
 ## How the 3D eye works
 
@@ -10,6 +10,10 @@ Basis: tested on one character and with 6 presets on the same head, in Blender a
 - The outer lash wedge is two strips: one on the upper lid, one tucked behind it that follows the lower lid.
 - The iris hangs on the eye bone and is a full disc: the lid hides what should not show.
 - The face picture is projected from the front and fades to plain skin before the side of the head.
+
+## Whole head
+
+`head_build.Head` takes chin and crown height. `rows=SOFT` is young and round, `rows=SLIM` adult with the wider cranium of measured models. Crown means the skull, not the hair: subtract 2-3 cm from the top of the drawing.
 
 ## Expressions
 

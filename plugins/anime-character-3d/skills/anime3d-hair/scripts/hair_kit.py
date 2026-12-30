@@ -4,6 +4,7 @@
   tex = paint(k, folder, colour)          strand texture (hair_paint.py) and the two-tone material "Hair"
   o = lock(k, S, spec, fit=None)          one lock from a spec (keys below)
   build(k, S, locks, fit=None)            list of objects, one per spec
+  bun(centre, radii, axis, ...)           lock specs for a coiled bun
   shadow(k, S, locks, face, mat)          drawn shadow of the bangs on the forehead, as geometry
 
 Hair coordinates: az = degrees round the head (0 front, +90 the character's left), z = height in metres, off = metres above the surface.
@@ -19,13 +20,18 @@ Lock spec (lists are values from root to tip, spread evenly along the lock):
   end    width left at the very end, 0 = a point
   wave   [degrees, cycles, phase 0..1]       curls the lower part; puff = how far it swings in and out
   path   [[x, y, z], ...] in metres          tied hair (tails, braids) instead of az/z; hw and wave are then metres, v0 = cm already used before the tie
+  sweep  [[az, z, off], ...] root to tip: a free sweep over the head surface (parted fringes, curtain bangs); hw in metres, off in metres above the surface
+  fan    [guide, guide, ...] each a sweep with the same number of points: count locks are spread between the guides (combed sides, bangs from a parting).
+         layer = extra height of every second lock, jit = unevenness of length and place (0..1.5), comb_lean = 1 puts every point on the same side (swept bangs), hw_fan = width factors from the first guide to the last
+  mat    material name, for a second colour (paint(..., name="HairTip"))
+  v_by_z [z0, z1, cm0, cm1]  place in the texture follows the height instead of the length: one colour gradient through a whole bun or braid
   comb, tie, lift   [az, z] of the hairline and [x, y, z] of the tie: hair combed back over the head; hw in metres
   hem    [[|az|, z], ...] lower edge of an under layer by angle; saw = [cm, 1] makes that edge uneven; hug = 1 follows the skull instead of hanging
   th, bulge   thickness and roundness in metres; nc, nr   columns and rows; in = pull the inner edge toward the face
 """
 import math, os, sys
 import bpy, numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicSpline, PchipInterpolator
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hair_paint as hp
 A = np.array; R = math.radians
@@ -67,10 +73,22 @@ class Surface:
 def paint(k, folder, colour, size=2048, thr=.47, soft=.05, name="Hair"):
     """Writes hair.png and hair_shade.png (half size: shadow needs less) and returns the two-tone material."""
     from PIL import Image
-    os.makedirs(folder, exist_ok=True); lit, dk = hp.atlas(colour, size); f = [os.path.join(folder, n + ".png") for n in ("hair", "hair_shade")]; hp.save(lit, f[0]); hp.save(dk[::2, ::2] * .25 + dk[1::2, ::2] * .25 + dk[::2, 1::2] * .25 + dk[1::2, 1::2] * .25, f[1]); i, j = (bpy.data.images.load(x, check_existing=True) for x in f); i.pack(); j.pack()
+    os.makedirs(folder, exist_ok=True); lit, dk = hp.atlas(colour, size); f = [os.path.join(folder, name.lower() + n + ".png") for n in ("", "_shade")]; hp.save(lit, f[0]); hp.save(dk[::2, ::2] * .25 + dk[1::2, ::2] * .25 + dk[::2, 1::2] * .25 + dk[1::2, 1::2] * .25, f[1]); i, j = (bpy.data.images.load(x, check_existing=True) for x in f); i.pack(); j.pack()
     m = k.toon(name, "ffffff", "ffffff", img=i, outline=0); m["export_texture"], m["export_shade_texture"], m["export_outline"] = i.name, j.name, .0008; nt = m.node_tree; N, L = nt.nodes.new, nt.links.new
-    t2, g, d, mr, mx = N("ShaderNodeTexImage"), N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeMix"); mx.data_type = "RGBA"; t2.image = j; d.operation = "DOT_PRODUCT"; d.inputs[1].default_value = tuple(k.LIGHT); mr.inputs[1].default_value, mr.inputs[2].default_value = 2 * thr - 1 - soft, 2 * thr - 1 + soft
+    t2, g, d, mr, mx = N("ShaderNodeTexImage"), N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeMix"); mx.data_type = "RGBA"; t2.image = j; d.operation = "DOT_PRODUCT"; k.light_in(nt, d.inputs[1]); mr.inputs[1].default_value, mr.inputs[2].default_value = 2 * thr - 1 - soft, 2 * thr - 1 + soft
     t1 = next(x for x in nt.nodes if x.type == "TEX_IMAGE" and x != t2); em = next(x for x in nt.nodes if x.type == "EMISSION"); L(g.outputs["Normal"], d.inputs[0]); L(d.outputs["Value"], mr.inputs[0]); L(mr.outputs[0], mx.inputs["Factor"]); L(t2.outputs[0], mx.inputs[6]); L(t1.outputs[0], mx.inputs[7]); L(mx.outputs[2], em.inputs[0]); return m
+
+def bun(centre, radii, axis, coils=8, start=0.0, arc=210, hw=.020, lift=.002, seed=2, turn=1, mat=None, frm=135, to=5, wraps=(), jit=.5, **over):
+    """Lock specs for a coiled bun: a pinwheel of overlapping crescents that start behind the rim (frm degrees from `axis`, the way the bun faces) and spiral to the middle (to degrees).
+    wraps: [[start, arc, frm, to, hw, lift, material], ...] single big strands laid over the pinwheel. They break the symmetry; a bun without them looks like a rosette.
+    Put a plain ellipsoid of about 88 percent of the radii inside, in the darkest hair colour."""
+    c, r, a = A(centre, float), A(radii, float), A(axis, float); a /= np.linalg.norm(a); u = np.cross(a, (0, 0, 1.)); u /= np.linalg.norm(u); v = np.cross(u, a); g = np.random.default_rng(seed); out = []; mat = mat or ["Hair"]
+    def crescent(p0, ar, t0, t1, w, l, m, n=11):
+        x = np.linspace(0, 1, n); p = np.radians(p0 + turn * ar * x); th = np.radians(t0 + (t1 - t0) * x ** .92); d = a * np.cos(th)[:, None] + (u * np.cos(p)[:, None] + v * np.sin(p)[:, None]) * np.sin(th)[:, None]; P = c + d * (r + l); W = w * (.52 + .48 * np.sin(np.clip(th, 0, math.pi / 2)) ** .8) * np.where(x < .15, .7 + 2 * x, 1)
+        return {**dict(cell="lock", path=P.tolist(), axis=c.tolist(), smooth=1, hw=W.tolist(), z=[0, 0], tip=.80, sharp=1.8, whip=1.0, lean=.3 * turn, th=.006, bulge=float(.0045 + w * w / (2.4 * r.mean())), nc=6, nr=18, v0=3.0, n="Bun", mat=m), **over}
+    for i in range(coils): out.append(crescent(start + 360 * i / coils + jit * g.uniform(-12, 12), arc * (1 + jit * g.uniform(-.14, .14)), frm, to + jit * g.uniform(0, 14), hw * (1 + jit * g.uniform(-.15, .2)), lift + .0022 * (i % 2), mat[i % len(mat)]))
+    for q in wraps: out.append(crescent(q[0], q[1], q[2], q[3], q[4], lift + q[5], q[6] if len(q) > 6 else mat[0]))
+    return out
 
 def curve(v, g):
     v = np.atleast_1d(A(v, float)); return np.full_like(g, v[0]) if len(v) == 1 else (np.interp(g, np.linspace(0, 1, len(v)), v) if len(v) == 2 else PchipInterpolator(np.linspace(0, 1, len(v)), v)(g))
@@ -81,10 +99,12 @@ def rows(S, q):
 
 def along(S, q):
     """Tied hair: a free path in space instead of the head surface. Returns rows, frame and a point function."""
-    K = A(q["path"], float); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(K, axis=0), axis=1))]; f = [PchipInterpolator(t, K[:, i]) for i in range(3)]; n = q.get("nr", 18); tip = q.get("tip", .6); g = np.unique(np.r_[np.linspace(0, tip, max(3, int(n * .6)), endpoint=False), np.linspace(tip, 1, n - max(3, int(n * .6)))]); C = np.stack([x(g * t[-1]) for x in f], 1); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
+    K = A(q["path"], float); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(K, axis=0), axis=1))]; f = [(CubicSpline if q.get("smooth") else PchipInterpolator)(t, K[:, i]) for i in range(3)]; n = q.get("nr", 18); tip = q.get("tip", .6); g = np.unique(np.r_[np.linspace(0, tip, max(3, int(n * .6)), endpoint=False), np.linspace(tip, 1, n - max(3, int(n * .6)))]); C = np.stack([x(g * t[-1]) for x in f], 1); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
     O = C - A(q.get("axis", (0, .012, S.zh))); O = O - T * (O * T).sum(1, keepdims=True); O /= np.linalg.norm(O, axis=1, keepdims=True); Sd = np.cross(O, T); r = curve(q.get("roll", 0), g); cr, sr = np.cos(np.radians(r))[:, None], np.sin(np.radians(r))[:, None]; N = O * cr + Sd * sr; Sd = np.cross(N, T); return 100 * g * t[-1] + q.get("v0", 10.0), g, C, Sd, N
 
 def lock(k, S, q, fit=None, mat="Hair", mix=.55):
+    mat = q.get("mat", mat)
+    if "sweep" in q: q = {"v0": 1.0, "smooth": 1, "axis": (0, float(S.c[1]), S.zh - .02), **q, "path": [S.at(a, S.s_of_z(z), o_, .0) for a, z, o_ in q["sweep"]]}
     if "comb" in q: q = {**q, "path": S.comb(*q["comb"], q["tie"], q.get("lift", .012)), "axis": (0, float(S.c[1]), S.zh - .03)}
     free = "path" in q
     if free: c, g, C_, Sd_, N_ = along(S, q); c0, c1 = c[0], c[-1]; q = {"az": 0, **q}
@@ -119,6 +139,7 @@ def lock(k, S, q, fit=None, mat="Hair", mix=.55):
             if back == 1 or (back and g[i] >= back): F += [(a + nc - 1, a + nc, a + w + nc, a + w + nc - 1), (a + nc, a, a + w, a + w + nc)]
         if closed: a = (L_ - 1) * w; F += [(a + j, a + j + 1, T) for j in range(nc - 1)] + [(a + nc - 1, a + nc, T), (a + nc, a, T)]
         else: a = (L_ - 1) * w; F += [(a + nc, a + j + 1, a + j) for j in range(nc - 1)]
+    if "v_by_z" in q: za, zb, ca, cb = q["v_by_z"]; uv = [(a, Vv(float(np.interp(-p[2], [-za, -zb], [ca, cb])))) for (a, _), p in zip(uv, V)]
     v0, v1, v2 = (A(V[F[0][x]]) for x in (0, 1, 2)); flip = np.cross(v1 - v0, v2 - v0) @ nr[0, 1] < 0; F = [f[::-1] for f in F] if flip else F; V_all = V; used = sorted({x for f in F for x in f}); mp = {x: i for i, x in enumerate(used)}; V, uv, N = [V[x] for x in used], [uv[x] for x in used], [N[x] for x in used]; F = [tuple(mp[x] for x in f) for f in F]
     o = k.mesh(q.get("n", "Lock"), V, F, [mat], uv=uv, group="Hair", fix_normals=False); o.data.normals_split_custom_set_from_vertices([tuple(x / max(1e-9, np.linalg.norm(x))) for x in map(A, N)]); vg = o.vertex_groups.new(name="OutlineMask"); wt = [.35] * len(V_all) if und else np.repeat(np.maximum(.10, fw ** 1.3), w).tolist() + [.10]; [vg.add([i], wt[x], "REPLACE") for i, x in enumerate(used)]; o["front"] = [float(x) for x in P.ravel()]; o["shape"] = [n, nc]; return o
 
@@ -154,14 +175,22 @@ def fitter(tree, gap=.007, below=1.40, half=.105, start=1.24, soft=.010):
         P = P.copy(); z = np.clip(P[..., 2], .80, 1.62); x = np.clip(P[..., 0], -half, half); t = f(np.stack([z, x], -1)) + gap + off; d = t - P[..., 1]; back = hp.step(P[..., 1], -.045, -.005) ; P[..., 1] += np.where(d > soft, d, np.where(d < -soft, 0, (d + soft) ** 2 / (4 * soft))) * back; return P
     return fit
 
+def fan(q):
+    q = dict(q); G = A(q.pop("fan"), float); n, ly, jt, wf = q.pop("count"), q.pop("layer", .004), q.pop("jit", .3), q.pop("hw_fan", [1, 1]); g = np.random.default_rng(q.pop("seed", 1)); x = (np.arange(n) + .5) / n; x[1:-1] += g.uniform(-.3, .3, max(0, n - 2)) * jt / n; x[0], x[-1] = 0, 1; f = PchipInterpolator(np.linspace(0, 1, len(G)), G, axis=0); out = []; hw = np.atleast_1d(A(q["hw"], float))
+    for i, t in enumerate(x):
+        P = f(t); e = 1 - .22 * jt * g.uniform(0, 1); s = np.linspace(0, 1, len(P)); P = np.stack([CubicSpline(s, P[:, c])(s * e) for c in range(3)], 1); P[1:, 2] += ly * (i % 2); w = float(np.interp(t, np.linspace(0, 1, len(wf)), wf)) * (1 + .22 * jt * g.uniform(-1, 1))
+        out.append({**q, "sweep": P.tolist(), "hw": (hw * w).tolist(), "lean": q.get("lean", .5) * (1 if i % 2 or q.get("comb_lean") else -.8)})
+    return out
+
 def expand(locks):
     """Table helpers: {"mirror": 1} makes the other side too; {"ref": ...} is not used, keep specs complete."""
-    out = []
+    out = []; locks = [x for q in locks for x in (fan(q) if "fan" in q else [q])]
     for i, q in enumerate(locks):
         q = {"n": "Lock", "flip": (i // 2) % 2, **q}; kd = hp.kind(q["cell"]); q["cell"] = q["cell"] if q["cell"] in hp.CELLS else f"{kd}{i % sum(hp.kind(c) == kd for c in hp.CELLS)}"; out.append(q)
         if q.get("mirror"):
             m = dict(q)
-            if "path" in q: m["path"] = [[-x, y, z] for x, y, z in q["path"]]
+            if "sweep" in q: m["sweep"] = [[-a, z, o] for a, z, o in q["sweep"]]
+            elif "path" in q: m["path"] = [[-x, y, z] for x, y, z in q["path"]]
             else: m["az"] = [-x for x in np.atleast_1d(q["az"])]
             if "wave" in q: m["wave"] = [-q["wave"][0], *q["wave"][1:]]
             m["lean"] = -q.get("lean", 0); m["flip"] = 1 - q["flip"]; out.append(m)

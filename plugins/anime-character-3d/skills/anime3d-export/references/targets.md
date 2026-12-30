@@ -7,6 +7,8 @@ Basis: file export and re-import tested. Steps inside Unity, VRChat and games ar
 - Always written in T-pose. When comparing with an A-pose master, read `iou_core` and ignore the arms.
 - Shape keys named like the VRM presets become expressions; others become custom ones. `smile`, `joy` and `fun` are mapped.
 - Our importer shows VRM unlit, so flat shading in the check sheet is expected.
+- **Physics:** the skeleton's custom property `springs` (JSON, format in the header of `export_targets.py`) becomes spring bones and colliders. Written and valid, but not yet seen moving in an app.
+- **Sheer cloth:** `export_alpha` and `export_alpha_value` on the material. It writes depth, so hair behind a veil may vanish in some apps: look at it there.
 - Some apps read only VRM 0.x. Ask which app before promising.
 
 ## VRChat
@@ -20,7 +22,7 @@ Basis: file export and re-import tested. Steps inside Unity, VRChat and games ar
 ## Game mods
 
 - Read the mod project's own rules first. For the owner's Victoria 3 mod they are in its workshop folder, and win over this file.
-- Export parts separately with a shared origin and the game's bone names. Rename in the export copy only.
+- Export parts separately with a shared origin and the game's bone names (`export_parts.py`). Rename in the export copy only.
 
 ## Import faults
 

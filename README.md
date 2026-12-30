@@ -4,7 +4,7 @@ AI skills, grouped into plugins. Each plugin is a set of skills that work togeth
 
 | Plugin | What it does | Status |
 |---|---|---|
-| [anime-character-3d](plugins/anime-character-3d/README.md) | Original 3D anime characters from 2D art to game, VRM and VRChat files | 0.1, draft |
+| [anime-character-3d](plugins/anime-character-3d/README.md) | Original 3D anime characters from 2D art to game, VRM and VRChat files | 0.2, draft |
 
 ## Use
 

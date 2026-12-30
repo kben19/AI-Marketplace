@@ -14,7 +14,7 @@ description: Adds and repairs humanoid skeletons, skin weights, facial expressio
 - **Fingers, toes and eyes always get bones,** even if the first target ignores them. Adding them later means weighting again.
 - **Max 4 bones per vertex.** Every vertex weighted.
 - **Explicit weights before automatic.** Overlapping clothes confuse automatic weights. Use `k.chain` and `k.rigid` per part.
-- **Clothing copies the body's weights** where it lies close, so that both bend together.
+- **Clothing copies the body's weights** where it lies close, so that both bend together. Loose tops and wide sleeves need their own function.
 - **Judge in poses, not at rest.** The rest pose always looks fine.
 - **Do not hide a mesh problem with weights.** Too few loops at a joint goes back to modelling.
 

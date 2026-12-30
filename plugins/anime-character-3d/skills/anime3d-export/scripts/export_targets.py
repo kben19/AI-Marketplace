@@ -6,9 +6,14 @@
 Before export: outline shells are removed (engines draw their own), other modifiers are applied,
 toon materials become plain ones the formats can carry. Per material, set these custom properties
 in the master to control the result: export_color "rrggbb", export_shade "rrggbb", export_outline
-(metres, VRM only), export_texture / export_shade_texture (image names). Without them the script uses the first image texture or the lit ramp colour.
+(metres, VRM only), export_texture / export_shade_texture (image names), export_alpha "BLEND"
+(sheer cloth) with export_alpha_value 0..1, or without a value to use the picture's own alpha. Without them the script uses the first image texture or the lit ramp colour.
 --meshes joins parts by their "group" property: 3 = Face, Hair, Body; 2 = Face, Body; 1 = all.
-Leave it out to keep every part separate (modular mods).
+Leave it out to keep every part separate (modular mods). With --meshes, plain colours without a picture
+are packed into one small palette picture, so sandals, mouth lines and metal cost one material.
+VRM physics: the skeleton's custom property "springs" (JSON) becomes spring bones and colliders:
+  {"colliders": [{"bone": "hips", "from": [x, y, z], "to": [x, y, z], "radius": m}], points in the master's space
+   "chains": [{"bones": ["skirt0_1", ...], "stiffness": 1, "gravity": .2, "drag": .4, "radius": .02}]}
 VRM: humanoid bones are mapped automatically; shape keys named like VRM presets become expressions.
 """
 import argparse, json, os, subprocess, sys
@@ -52,9 +57,41 @@ for o in meshes:
         nt.nodes.clear(); out = nt.nodes.new("ShaderNodeOutputMaterial"); b = nt.nodes.new("ShaderNodeBsdfPrincipled"); nt.links.new(b.outputs[0], out.inputs[0])
         b.inputs["Base Color"].default_value = (1, 1, 1, 1) if img else col; b.inputs["Roughness"].default_value = .9
         if img: t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; nt.links.new(t.outputs[0], b.inputs["Base Color"])
+        if m.get("export_alpha"):
+            if "export_alpha_value" in m: b.inputs["Alpha"].default_value = float(m["export_alpha_value"])
+            elif img: nt.links.new(t.outputs[1], b.inputs["Alpha"])
         done[m.name] = (m, img, col, shade, float(m.get("export_outline", .0012)))
+def palette():
+    """All flat materials -> one picture with a swatch each. Two materials at most: with and without an outline."""
+    import numpy as np
+    flat = [n for n, (m, img, *_ ) in done.items() if img is None and not m.get("export_alpha")]
+    if len(flat) < 2: return
+    c = 8; N = len(flat); pics = []
+    for w, tag in ((2, ""), (3, "_shade")):
+        px = np.ones((c, c * N, 4), np.float32)
+        for i, n in enumerate(flat): v = np.array(done[n][w][:3]); px[:, i * c:(i + 1) * c, :3] = np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-9) ** (1 / 2.4) - .055)
+        im = bpy.data.images.new("palette" + tag, c * N, c); im.pixels.foreach_set(px.ravel()); im.pack(); pics.append(im)
+    new = {}
+    for ln in (True, False):
+        l = [n for n in flat if (done[n][4] > 0) == ln]
+        if not l: continue
+        m = bpy.data.materials.new("Palette" if ln else "PaletteNoLine"); m.use_nodes = True; nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"); b.inputs["Roughness"].default_value = .9; t = nt.nodes.new("ShaderNodeTexImage"); t.image = pics[0]; t.interpolation = "Closest"; nt.links.new(t.outputs[0], b.inputs["Base Color"]); m["export_shade_texture"] = pics[1].name
+        for n in l: new[n] = m
+        done[m.name] = (m, pics[0], (1, 1, 1, 1), (1, 1, 1, 1), max(done[n][4] for n in l))
+    for o in meshes:
+        me = o.data; ns = [m.name if m else "" for m in me.materials]
+        if not set(ns) & set(new): continue
+        uv = (me.uv_layers or [me.uv_layers.new(name="UVMap")])[0]
+        for p in me.polygons:
+            n = ns[p.material_index]
+            if n in new:
+                for li in p.loop_indices: uv.data[li].uv = ((flat.index(n) + .5) / N, .5)
+        for i, n in enumerate(ns):
+            if n in new: me.materials[i] = new[n]
+    for n in flat: done.pop(n)
+    notes.append(f"{N} flat colours packed into one palette picture")
 if a.meshes:
-    g = {}
+    palette(); g = {}
     for o in meshes:
         # a joined mesh whose first part had no UVs exports a texture with texCoord -1, which is an invalid file
         if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")
@@ -90,8 +127,22 @@ if "vrm" in fm:
     for m, img, col, sh, ow in done.values():
         t = m.vrm_addon_extension.mtoon1; t.enabled = True; x = t.extensions.vrmc_materials_mtoon
         t.pbr_metallic_roughness.base_color_factor = (1, 1, 1, 1) if img else col
+        if m.get("export_alpha"): t.alpha_mode = "BLEND"; x.transparent_with_z_write = True; t.double_sided = True; f_ = list(t.pbr_metallic_roughness.base_color_factor); f_[3] = float(m.get("export_alpha_value", 1)); t.pbr_metallic_roughness.base_color_factor = f_
         if img: t.pbr_metallic_roughness.base_color_texture.index.source = img; x.shade_multiply_texture.index.source = bpy.data.images.get(m.get("export_shade_texture", "")) or img
         x.shade_color_factor = (1, 1, 1) if img else sh[:3]; x.shading_toony_factor = .95; x.outline_width_mode = "worldCoordinates" if ow > 0 else "none"; x.outline_width_factor = ow; x.outline_color_factor = lin("2a1c2c")[:3]
+    if "springs" in arm:
+        from mathutils import Vector
+        q = json.loads(arm["springs"]); sb = ext.spring_bone1; inv = arm.matrix_world.inverted()
+        for i, c in enumerate(q.get("colliders", [])):
+            b = arm.data.bones[c["bone"]]; m_ = b.matrix_local.inverted(); s_ = sb.colliders.add(); s_.node.bone_name = c["bone"]; s_.shape_type = "Capsule" if "to" in c else "Sphere"; sh_ = s_.shape.capsule if "to" in c else s_.shape.sphere; sh_.offset = m_ @ (inv @ Vector(c["from"])); sh_.radius = c["radius"]
+            if "to" in c: sh_.tail = m_ @ (inv @ Vector(c["to"]))
+        g_ = None
+        if q.get("colliders"): g_ = sb.collider_groups.add(); g_.vrm_name = "Body"; [setattr(g_.colliders.add(), "collider_name", c.name) for c in sb.colliders]
+        for c in q.get("chains", []):
+            s_ = sb.springs.add(); s_.vrm_name = c["bones"][0]
+            for n in c["bones"]: j = s_.joints.add(); j.node.bone_name = n; j.stiffness, j.gravity_power, j.drag_force, j.hit_radius = c.get("stiffness", 1.0), c.get("gravity", 0.0), c.get("drag", .4), c.get("radius", .02)
+            if g_ and c.get("collide", 1): s_.collider_groups.add().collider_group_name = g_.name
+        notes.append(f"VRM physics: {len(q.get('chains', []))} chains, {len(q.get('colliders', []))} colliders")
     r = bpy.ops.export_scene.vrm(filepath=base + ".vrm", armature_object_name=arm.name, ignore_warning=True)
     if r != {"FINISHED"} or not os.path.exists(base + ".vrm"): sys.exit("ERROR: VRM export failed; the add-on's message is above")
     made.append(base + ".vrm"); notes.append(f"VRM expressions: {sorted(set(bound))}"); notes.append("VRM is written in T-pose whatever the master's rest pose")

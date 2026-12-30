@@ -1,6 +1,6 @@
 # Deformation fixes and physics
 
-Basis: blend sizes tested on two test characters. Physics values are starting points, not yet tested in an engine.
+Basis: blend sizes tested on two test characters; the loose cloth rows on one full outfit. Physics values are starting points, not yet tested in an engine.
 
 | Pose | Symptom | Fix |
 |---|---|---|
@@ -8,6 +8,9 @@ Basis: blend sizes tested on two test characters. Physics values are starting po
 | Elbows bent | tube pinches | 3 loops, middle one on the joint; blend about half the limb radius |
 | Sit | hip folds inward | hip crease loops; split buttock weight between hips and thigh about 50/50 |
 | Sit, stride | skirt clips | see the modelling case card `short-skirt-seated` |
+| Arms up, T-pose | loose top tears open at the chest or armhole | do not copy the body's weights: one smooth weight function for the top, and the sleeve uses the same one at the seam |
+| Arms up | wide sleeve collapses | bones down the hanging bag, share grows with the distance from the arm |
+| Sit | wide long trousers clip | 82% leg, 18% skirt bones |
 | Twist | waist collapses | spread over spine and chest, not one bone |
 | Head turn | neck shrinks | weight chest, neck, head with a .012 m blend |
 | Any | hard piece bends | `k.rigid` to one bone |

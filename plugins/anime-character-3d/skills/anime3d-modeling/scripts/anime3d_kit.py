@@ -5,6 +5,7 @@ Import it from a build script; do not copy code out of it:
 Metres, Z up, character faces -Y, character's left = +X, feet at z=0. Every mesh helper returns the object.
 
   k.reset()                                         empty scene
+  k.set_light(az)                                   turn the toon light of all materials, e.g. with the review camera
   k.toon(name, lit, shade, thr, img, outline)       flat two-tone material, preview = export colour
   k.loft(name, rings, mats, seg, arc, matf)         torso, skirt, jacket (arc=(a0,a1) leaves it open)
   k.tube(name, pts, radii, mats, seg, n, flat)      limbs, sleeves, fingers, straps
@@ -24,7 +25,15 @@ LIGHT = np.array((-.45, -.75, .55)) / np.linalg.norm((-.45, -.75, .55))
 R = math.radians
 
 def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True); set_light()
+
+def set_light(az=None):
+    """Direction of the toon light for every material at once. az: turn it with the camera (degrees), so that back views are not all shadow."""
+    a = R(az or 0); c, s = math.cos(a), math.sin(a); x, y, z = LIGHT; bpy.context.scene["toon_light"] = [float(c * x - s * y), float(s * x + c * y), float(z)]
+
+def light_in(nt, socket):
+    """Connect the shared light direction (scene property toon_light) to a vector socket."""
+    n = nt.nodes.new("ShaderNodeAttribute"); n.attribute_type = "VIEW_LAYER"; n.attribute_name = "toon_light"; nt.links.new(n.outputs["Vector"], socket)
 
 def srgb(h):
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -37,7 +46,7 @@ def toon(name, lit, shade=None, thr=.5, soft=.02, img=None, outline=.0012):
     if img: t = N("ShaderNodeTexImage"); t.image = img if not isinstance(img, str) else bpy.data.images.load(img); L(t.outputs[0], em.inputs[0])
     else:
         g, d, mr, r = N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeValToRGB")
-        d.operation = "DOT_PRODUCT"; d.inputs[1].default_value = tuple(LIGHT); mr.inputs[1].default_value = -1
+        d.operation = "DOT_PRODUCT"; light_in(nt, d.inputs[1]); mr.inputs[1].default_value = -1
         L(g.outputs["Normal"], d.inputs[0]); L(d.outputs["Value"], mr.inputs[0]); L(mr.outputs[0], r.inputs[0]); L(r.outputs[0], em.inputs[0])
         e = r.color_ramp.elements; e[0].position, e[1].position = thr - soft, thr + soft; e[0].color, e[1].color = srgb(shade or lit), srgb(lit)
     m["export_color"], m["export_shade"], m["export_outline"] = lit, shade or lit, float(outline); return m
@@ -152,7 +161,8 @@ def joints(h=1.6):
     s = h / 1.645; J = dict(hips=(0, .012, .90), spine=(0, .010, 1.0), chest=(0, .010, 1.12), neck=(0, .014, 1.36), head=(0, .006, 1.43), top=(0, .006, 1.64), shoulder=(.03, .016, 1.335), upperArm=(.128, .016, 1.318), lowerArm=(.295, .022, 1.135), hand=(.445, .006, .975),
         upperLeg=(.074, .012, .86), lowerLeg=(.083, .012, .49), foot=(.087, .024, .085), toes=(.091, -.075, .02), toeEnd=(.092, -.125, .015), eye=(.0335, -.04, 1.498)); return {k: np.array(v) * s for k, v in J.items()}
 
-def humanoid(J, fingers=True, name="Rig"):
+def humanoid(J, fingers=True, name="Rig", curl=(6, 12, 10)):
+    """curl: bend of the three finger joints in degrees toward the palm. A relaxed hand is never flat."""
     ad = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name, ad); bpy.context.scene.collection.objects.link(rig); bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
     def B(n, h, t, p=None): b = ad.edit_bones.new(n); b.head = [float(x) for x in h]; b.tail = [float(x) for x in t]; b.parent = ad.edit_bones[p] if p else None
     B("hips", J["hips"], J["spine"]); B("spine", J["spine"], J["chest"], "hips"); B("chest", J["chest"], J["neck"], "spine"); B("neck", J["neck"], J["head"], "chest"); B("head", J["head"], J["top"], "neck")
@@ -162,9 +172,11 @@ def humanoid(J, fingers=True, name="Rig"):
         for n, a, b, p in (("Shoulder", g("shoulder"), g("upperArm"), "chest"), ("UpperArm", g("upperArm"), g("lowerArm"), S + "Shoulder"), ("LowerArm", g("lowerArm"), g("hand"), S + "UpperArm"), ("Hand", g("hand"), e * m, S + "LowerArm"),
             ("UpperLeg", g("upperLeg"), g("lowerLeg"), "hips"), ("LowerLeg", g("lowerLeg"), g("foot"), S + "UpperLeg"), ("Foot", g("foot"), g("toes"), S + "LowerLeg"), ("Toes", g("toes"), g("toeEnd"), S + "Foot"), ("Eye", g("eye"), g("eye") - np.array((0, .03, 0)), "head")): B(S + n, a, b, p)
         if fingers:
-            for f, y, l in (("Index", -.026, .062), ("Middle", -.009, .070), ("Ring", .009, .066), ("Little", .026, .052)):
-                q = J["hand"] + (ar * .080 + np.array((0, y, 0))) * sc; p = S + "Hand"
-                for j, a, b in (("Proximal", 0, .42), ("Intermediate", .42, .72), ("Distal", .72, 1)): B(S + f + j, (q + ar * l * a * sc) * m, (q + ar * l * b * sc) * m, p); p = S + f + j
+            inw = np.array((-1., 0, 0)); inw -= ar * (inw @ ar); inw /= np.linalg.norm(inw)      # palms face the thighs
+            for n_, (f, y, l) in enumerate((("Index", -.026, .062), ("Middle", -.009, .070), ("Ring", .009, .066), ("Little", .026, .052))):
+                q = J["hand"] + (ar * (.080 - .004 * (n_ == 3)) + np.array((0, y, 0))) * sc; p = S + "Hand"; g = 0; e_ = q
+                for j, a, b, c_ in (("Proximal", 0, .42, curl[0]), ("Intermediate", .42, .72, curl[1]), ("Distal", .72, 1, curl[2])):
+                    g += R(c_ * (.8 + .22 * n_)); d_ = ar * math.cos(g) + inw * math.sin(g) + np.array((0, y * .9, 0)); q2 = e_ + d_ / np.linalg.norm(d_) * l * (b - a) * sc; B(S + f + j, e_ * m, q2 * m, p); p = S + f + j; e_ = q2
             q = J["hand"] + (ar * .022 + np.array((0, -.022, 0))) * sc; v = ar * .062 * sc + np.array((0, -.026, 0)) * sc; p = S + "Hand"
             for j, a, b in (("Metacarpal", 0, .35), ("Proximal", .35, .7), ("Distal", .7, 1)): B(S + "Thumb" + j, (q + v * a) * m, (q + v * b) * m, p); p = S + "Thumb" + j
     bpy.ops.object.mode_set(mode="OBJECT"); return rig

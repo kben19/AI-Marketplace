@@ -5,6 +5,19 @@ Format: date | character | what happened | cause | what worked | promoted to
 
 | Date | Character | What happened | Cause | What worked | Promoted to |
 |---|---|---|---|---|---|
+| 2026-12-30 | butterfly_veil | A quick test build overwrote the delivered textures with half-size ones | both builds wrote to the same folder | test builds write to a temporary folder; `git status` after every test | cloth SKILL |
+| 2026-12-30 | butterfly_veil | Three references measured, first kit skull 16% too narrow above the ears | skull widths were guessed | `WIDE` rows from measured heads | anime3d-face, anime3d-study |
+| 2026-12-30 | butterfly_veil | Head 3 cm too tall and wide although the numbers matched the plan | top of the skull set at the top of the drawn hair | drawing and model side by side at one scale | beside_ref.py, face-build, hair-build |
+| 2026-12-30 | butterfly_veil | White top torn open at the chest when the arms went up | weights copied from the body under loose cloth | own weight function, shared with the sleeve at the seam | deformation |
+| 2026-12-30 | butterfly_veil | Legs through the hakama when seated | 45% leg weight | 82% leg, 18% skirt bones | deformation |
+| 2026-12-30 | butterfly_veil | Sleeve pinched, visible only in a grey close-up | rings disagreed which side is the back | fixed direction, armhole listed in the same order | cloth_kit.sleeve |
+| 2026-12-30 | butterfly_veil | Veil fell as a diagonal line from the nose | cloth computed as pulled taut | falls straight from the last thing it touched | cloth_kit.drape |
+| 2026-12-30 | butterfly_veil | Light bun tips looked like stripes | every lock had its own gradient | colour follows the height | hair_kit `v_by_z` |
+| 2026-12-30 | butterfly_veil | Hair pin had 165,000 triangles | a parameter overwritten by a local variable of the same name | renamed; check triangles per part, not only the total |  |
+| 2026-12-30 | butterfly_veil | Dark collar edge torn between two layers | both layers at the same height | constant 5 mm distance along the band | cloth-build |
+| 2026-12-30 | butterfly_veil | 19 materials on the export, limit 16 | sandals, mouth line and metal had one material each | flat colours packed into one palette on export | export_targets.py |
+| 2026-12-30 | butterfly_veil | Leaf motifs look like a fern, owner's are freer | even pairs along one stem | side twigs helped, still too regular | cloth-design |
+| 2026-12-30 | butterfly_veil | Example outfit tore at the armhole when written from scratch | torso as a tube, sleeve as a second tube | one pattern from front waist over the shoulder to the back, sleeve on its edge | cloth SKILL, example_robe.py |
 | 2026-12-27 | chizuru | Owner: eyelids look highlighted against the face | orange tint up to 30 steps from the skin plus a painted glint; the first fix looked fine open, not closed | tint down to 5-11 steps, glint off by default; measure the closed lid on the render | anime3d-face |
 | 2026-12-27 | chizuru | Hair far below the level of the eyes: flat colour, even shine band, blunt locks | strips of one width in one colour, painted detail impossible without UVs | new skill: lock table, blades, cells with painted edges, streaked shine | anime3d-hair |
 | 2026-12-27 | chizuru | A comment pasted into a long code line silenced the rest of it, the old model was rendered and judged | one-line code; the build error was printed but the render ran anyway | comments on their own line; stop when the build fails | |
